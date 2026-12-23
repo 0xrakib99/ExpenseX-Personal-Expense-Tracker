@@ -94,38 +94,34 @@ void main() {
     });
   });
 
-  testWidgets('dashboard cards, chips filter, grouping, lime FAB (dark)',
+  testWidgets('home balance card, spending W/M/Y, lime FAB (dark)',
       (tester) async {
     tester.view.physicalSize = const Size(390, 900);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.reset);
     await setup();
-    await tester.pumpWidget(app(const DashboardView(), dark: true));
+    await tester.pumpWidget(app(const MainView(), dark: true));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const Key('incomeCard')), findsOneWidget);
-    expect(find.byKey(const Key('expenseCard')), findsOneWidget);
-    expect(find.text('INCOME'), findsWidgets);
+    expect(find.text('YOUR TOTAL BALANCE'), findsOneWidget);
+    expect(find.byKey(const Key('balanceCard')), findsOneWidget);
+    expect(find.text('AVAILABLE FUNDS'), findsOneWidget);
+    expect(find.text('INCOME'), findsOneWidget);
     expect(find.text('EXPENSES'), findsOneWidget);
-    expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('YESTERDAY'), findsOneWidget);
-    expect(find.text('Bazar'), findsOneWidget);
+    expect(find.text('SAVED'), findsOneWidget);
+    expect(find.text('SPENDING'), findsOneWidget);
+    expect(find.byKey(const Key('spendingChart')), findsOneWidget);
+    expect(find.text('HOME'), findsOneWidget);
+    expect(find.text('ACTIVITY'), findsOneWidget);
+    expect(find.text('BUDGET'), findsOneWidget);
     final fab = tester.widget<FloatingActionButton>(
         find.byKey(const Key('limeFab')));
     expect(fab.backgroundColor, AppTheme.lime);
-    // Tap INCOME chip: expense rows disappear, income stays.
-    await tester.tap(find.byKey(const Key('chipIncome')));
+    await tester.tap(find.byKey(const Key('spendM')));
     await tester.pump(const Duration(milliseconds: 300));
-    // 'Salary' is both the tx title and its category subtitle.
-    expect(find.text('Salary'), findsNWidgets(2));
-    expect(find.text('Bazar'), findsNothing);
-    expect(find.text('Bus'), findsNothing);
-    // Tap FOOD category chip: only Bazar.
-    await tester.ensureVisible(find.byKey(const Key('chipCat-food')));
+    expect(find.text('W1'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('spendY')));
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const Key('chipCat-food')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Bazar'), findsOneWidget);
-    expect(find.text('Salary'), findsNothing);
+    expect(find.byKey(const Key('spendingChart')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 
@@ -136,7 +132,7 @@ void main() {
     await setup(withData: false);
     await tester.pumpWidget(app(const DashboardView()));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('0%'), findsNWidgets(2));
+    expect(find.byKey(const Key('balanceCard')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

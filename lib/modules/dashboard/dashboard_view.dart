@@ -1,5 +1,7 @@
+import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/models/models.dart';
 import '../../app/services/finance_service.dart';
@@ -26,38 +28,84 @@ class _MainViewState extends State<MainView> {
       DashboardView(onSeeAll: () => setState(() => _index = 1)),
       const TransactionsView(),
       const BudgetView(),
-      const ReportsView(),
-      const SettingsView()
     ];
+    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: _index,
-        onDestinationSelected: (i) => setState(() => _index = i),
-        destinations: [
-          NavigationDestination(
-              icon: const Icon(Icons.home_outlined),
-              selectedIcon: const Icon(Icons.home),
-              label: 'dashboard'.tr),
-          NavigationDestination(
-              icon: const Icon(Icons.history), label: 'history'.tr),
-          NavigationDestination(
-              icon: const Icon(Icons.pie_chart_outline),
-              selectedIcon: const Icon(Icons.pie_chart),
-              label: 'budget'.tr),
-          NavigationDestination(
-              icon: const Icon(Icons.bar_chart_outlined),
-              selectedIcon: const Icon(Icons.bar_chart),
-              label: 'reports'.tr),
-          NavigationDestination(
-              icon: const Icon(Icons.settings_outlined),
-              selectedIcon: const Icon(Icons.settings),
-              label: 'settings'.tr),
-        ],
+      bottomNavigationBar: Container(
+        decoration: BoxDecoration(
+          color: dark ? const Color(0xFF10150F) : Colors.white,
+          border: Border(
+              top: BorderSide(
+                  color: Theme.of(context)
+                      .colorScheme
+                      .outlineVariant
+                      .withValues(alpha: .6))),
+        ),
+        child: SafeArea(
+          top: false,
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            child: Row(
+              children: [
+                _navItem(0, Icons.home_rounded, 'home'.tr),
+                _navItem(1, Icons.receipt_long_rounded, 'activity'.tr),
+                _navItem(2, Icons.pie_chart_rounded, 'budget'.tr),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _navItem(int i, IconData icon, String label) {
+    final selected = _index == i;
+    return Expanded(
+      child: InkWell(
+        key: Key('nav$i'),
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _index = i),
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 9),
+          decoration: BoxDecoration(
+            color: selected ? AppTheme.lime : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+            Icon(icon,
+                size: 19,
+                color: selected
+                    ? Colors.black
+                    : Theme.of(context)
+                        .colorScheme
+                        .onSurface
+                        .withValues(alpha: .6)),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(label.toUpperCase(),
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .8,
+                    color: selected
+                        ? Colors.black
+                        : Theme.of(context)
+                            .colorScheme
+                            .onSurface
+                            .withValues(alpha: .6),
+                  )),
+            ),
+          ]),
+        ),
       ),
     );
   }
 }
+
+enum _SpendRange { week, month, year }
 
 class DashboardView extends StatefulWidget {
   const DashboardView({super.key, this.onSeeAll});
@@ -67,7 +115,8 @@ class DashboardView extends StatefulWidget {
 }
 
 class _DashboardViewState extends State<DashboardView> {
-  String? _filter;
+  _SpendRange _range = _SpendRange.week;
+
   @override
   Widget build(BuildContext context) {
     final c = Get.find<AppController>();
@@ -79,105 +128,167 @@ class _DashboardViewState extends State<DashboardView> {
               icon: const Icon(Icons.category_outlined),
               tooltip: 'categories'.tr,
               onPressed: () => Get.to(() => const CategoriesView())),
+          IconButton(
+              icon: const Icon(Icons.bar_chart_outlined),
+              tooltip: 'reports'.tr,
+              onPressed: () => Get.to(() => const ReportsView())),
+          IconButton(
+              icon: const Icon(Icons.settings_outlined),
+              tooltip: 'settings'.tr,
+              onPressed: () => Get.to(() => const SettingsView())),
         ],
       ),
       body: Obx(() {
         final totals = c.totals;
         final month = c.monthTotals;
-        final prev = FinanceService.prevMonthTotals(c.txs, DateTime.now());
         final cur = c.currency.value;
-        final name = c.profileName.value;
-        final filtered = c.aliveTxs
-            .where((t) => txMatchesFilter(t, _filter))
-            .take(20)
-            .toList();
+        final saved = month.income - month.expense;
+        final bars = _bars(c);
+        final maxV = bars.fold<int>(1, (m, e) => math.max(m, e.$2));
+        final recent = c.aliveTxs.take(5).toList();
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
           children: [
-            Text(
-              name.isEmpty ? 'welcome'.tr : '${'hello'.tr}, $name',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context)
-                  .textTheme
-                  .titleLarge
-                  ?.copyWith(fontWeight: FontWeight.w800),
-            ),
-            const SizedBox(height: 4),
-            Text(
-              '${'balance'.tr}: ${money(totals.balance, cur)}',
-              key: const Key('balanceText'),
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                fontWeight: FontWeight.w700,
-                color: Theme.of(context)
-                    .colorScheme
-                    .onSurface
-                    .withValues(alpha: .65),
-              ),
-            ),
+            Text('yourTotalBalance'.tr.toUpperCase(),
+                key: const Key('totalBalanceTitle'),
+                style: const TextStyle(
+                    fontSize: 26,
+                    fontWeight: FontWeight.w900,
+                    letterSpacing: .4,
+                    height: 1.05)),
             const SizedBox(height: 16),
-            _summaryCard(
-              context,
-              key: const Key('incomeCard'),
-              label: 'income'.tr.toUpperCase(),
-              amount: money(month.income, cur),
-              pct: FinanceService.percentChange(month.income, prev.income),
-              series: FinanceService.dailySeries(
-                  c.txs, TxType.income, DateTime.now()),
-              color: AppTheme.incomeColor(context),
-              onAdd: () =>
-                  Get.to(() => const TxFormView(initialType: TxType.income)),
-            ),
-            const SizedBox(height: 12),
-            _summaryCard(
-              context,
-              key: const Key('expenseCard'),
-              label: 'expenses'.tr.toUpperCase(),
-              amount: money(month.expense, cur),
-              pct: FinanceService.percentChange(month.expense, prev.expense),
-              series: FinanceService.dailySeries(
-                  c.txs, TxType.expense, DateTime.now()),
-              color: AppTheme.expenseColor(context),
-              onAdd: () => Get.to(() => const TxFormView()),
-            ),
-            const SizedBox(height: 18),
-            Row(
-              children: [
-                Expanded(
-                  child: Text('recent'.tr,
+            Container(
+              key: const Key('balanceCard'),
+              padding: const EdgeInsets.all(22),
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(28),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [Color(0xFF8B5CF6), AppTheme.purpleDark],
+                ),
+              ),
+              child:
+                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+                Row(children: [
+                  Expanded(
+                    child: Text('availableFunds'.tr.toUpperCase(),
+                        style: const TextStyle(
+                            color: Colors.white70,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 1.4)),
+                  ),
+                  const Icon(Icons.account_balance_wallet_rounded,
+                      color: Colors.white70, size: 20),
+                ]),
+                const SizedBox(height: 8),
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  alignment: Alignment.centerLeft,
+                  child: Text(money(totals.balance, cur),
+                      key: const Key('balanceText'),
                       maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: Theme.of(context)
-                          .textTheme
-                          .titleMedium
-                          ?.copyWith(fontWeight: FontWeight.w800)),
+                      style: const TextStyle(
+                          color: Colors.white,
+                          fontSize: 38,
+                          fontWeight: FontWeight.w900)),
                 ),
-                const SizedBox(width: 8),
-                Flexible(
-                  child: TextButton(
-                      onPressed: widget.onSeeAll,
-                      child: Text('seeAll'.tr,
-                          maxLines: 1, overflow: TextOverflow.ellipsis)),
-                ),
-              ],
+                const SizedBox(height: 20),
+                Row(children: [
+                  _stat('income'.tr, money(month.income, cur),
+                      Icons.arrow_downward_rounded, AppTheme.incomeDark),
+                  _stat('expenses'.tr, money(month.expense, cur),
+                      Icons.arrow_upward_rounded, AppTheme.expenseDark),
+                  _stat('savedAmount'.tr, money(saved, cur),
+                      Icons.savings_rounded, AppTheme.lime),
+                ]),
+                const SizedBox(height: 8),
+                Text('thisMonth'.tr,
+                    style:
+                        const TextStyle(color: Colors.white60, fontSize: 12)),
+              ]),
             ),
-            const SizedBox(height: 6),
-            // Chips span full width like the screenshot.
-            Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 0),
-              child: TxFilterChips(
-                selected: _filter,
-                onSelected: (v) => setState(() => _filter = v),
+            const SizedBox(height: 24),
+            Row(children: [
+              Expanded(
+                child: Text('spending'.tr.toUpperCase(),
+                    style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .6)),
+              ),
+              _rangeToggle(),
+            ]),
+            const SizedBox(height: 14),
+            Container(
+              key: const Key('spendingChart'),
+              padding: const EdgeInsets.fromLTRB(16, 20, 16, 12),
+              decoration: BoxDecoration(
+                color: Theme.of(context).colorScheme.surface,
+                borderRadius: BorderRadius.circular(24),
+                border: Border.all(
+                    color: Theme.of(context)
+                        .colorScheme
+                        .outlineVariant
+                        .withValues(alpha: .6)),
+              ),
+              child: SizedBox(
+                height: 170,
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    for (final b in bars)
+                      Expanded(
+                        child: Column(
+                          mainAxisAlignment: MainAxisAlignment.end,
+                          children: [
+                            Container(
+                              height: 8 + 118 * (b.$2 / maxV),
+                              width: 18,
+                              decoration: BoxDecoration(
+                                color: b.$2 == maxV && b.$2 > 0
+                                    ? AppTheme.lime
+                                    : AppTheme.purple
+                                        .withValues(alpha: .75),
+                                borderRadius: BorderRadius.circular(999),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Text(b.$1,
+                                maxLines: 1,
+                                style: TextStyle(
+                                    fontSize: 10,
+                                    fontWeight: FontWeight.w700,
+                                    color: Theme.of(context)
+                                        .colorScheme
+                                        .onSurface
+                                        .withValues(alpha: .55))),
+                          ],
+                        ),
+                      ),
+                  ],
+                ),
               ),
             ),
-            if (filtered.isEmpty)
+            const SizedBox(height: 24),
+            Row(children: [
+              Expanded(
+                child: Text('recent'.tr,
+                    style: Theme.of(context)
+                        .textTheme
+                        .titleMedium
+                        ?.copyWith(fontWeight: FontWeight.w800)),
+              ),
+              TextButton(
+                  onPressed: widget.onSeeAll, child: Text('seeAll'.tr)),
+            ]),
+            if (recent.isEmpty)
               EmptyState(
                   title: 'noTransactions'.tr, hint: 'noTransactionsHint'.tr)
             else
               GroupedTxList(
-                txs: filtered,
+                txs: recent,
                 onTap: (t) => Get.to(() => TxDetailsView(tx: t)),
               ),
           ],
@@ -190,82 +301,127 @@ class _DashboardViewState extends State<DashboardView> {
     );
   }
 
-  Widget _summaryCard(
-    BuildContext context, {
-    required Key key,
-    required String label,
-    required String amount,
-    required double? pct,
-    required List<int> series,
-    required Color color,
-    required VoidCallback onAdd,
-  }) {
-    final scheme = Theme.of(context).colorScheme;
-    final pctText = pct == null
-        ? '—'
-        : '${pct > 0 ? '+' : ''}${pct.toStringAsFixed(pct % 1 == 0 ? 0 : 1)}%';
-    return Container(
-      key: key,
-      padding: const EdgeInsets.fromLTRB(18, 16, 18, 12),
-      decoration: BoxDecoration(
-        color: scheme.surface,
-        borderRadius: BorderRadius.circular(24),
-        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .6)),
-      ),
-      child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Row(children: [
-          Expanded(
-            child: Text(label,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: 1.4,
-                  color: scheme.onSurface.withValues(alpha: .55),
-                )),
-          ),
-          const SizedBox(width: 8),
-          Flexible(
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-              decoration: BoxDecoration(
-                color: color.withValues(alpha: .14),
-                borderRadius: BorderRadius.circular(999),
-              ),
-              child: Text(pctText,
+  Widget _stat(String label, String value, IconData icon, Color color) =>
+      Expanded(
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Row(children: [
+            Icon(icon, size: 14, color: color),
+            const SizedBox(width: 4),
+            Flexible(
+              child: Text(label.toUpperCase(),
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                      color: color,
+                  style: const TextStyle(
+                      color: Colors.white70,
+                      fontSize: 10,
                       fontWeight: FontWeight.w800,
-                      fontSize: 12.5)),
+                      letterSpacing: .8)),
             ),
-          ),
-          IconButton(
-            visualDensity: VisualDensity.compact,
-            icon: const Icon(Icons.add_circle_outline),
-            tooltip: 'addTransaction'.tr,
-            onPressed: onAdd,
+          ]),
+          const SizedBox(height: 4),
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            alignment: Alignment.centerLeft,
+            child: Text(value,
+                maxLines: 1,
+                style: const TextStyle(
+                    color: Colors.white,
+                    fontSize: 15,
+                    fontWeight: FontWeight.w900)),
           ),
         ]),
-        FittedBox(
-          fit: BoxFit.scaleDown,
-          alignment: Alignment.centerLeft,
-          child: Text(amount,
-              maxLines: 1,
-              style:
-                  const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+      );
+
+  Widget _rangeToggle() {
+    Widget item(_SpendRange r, String label, Key key) {
+      final selected = _range == r;
+      return InkWell(
+        key: key,
+        borderRadius: BorderRadius.circular(999),
+        onTap: () => setState(() => _range = r),
+        child: Container(
+          width: 38,
+          padding: const EdgeInsets.symmetric(vertical: 7),
+          alignment: Alignment.center,
+          decoration: BoxDecoration(
+            color: selected ? AppTheme.lime : Colors.transparent,
+            borderRadius: BorderRadius.circular(999),
+          ),
+          child: Text(label,
+              style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w900,
+                  color: selected
+                      ? Colors.black
+                      : Theme.of(context)
+                          .colorScheme
+                          .onSurface
+                          .withValues(alpha: .6))),
         ),
-        Text('${'thisMonth'.tr} • ${'vsLastMonth'.tr}',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: TextStyle(
-                fontSize: 12,
-                color: scheme.onSurface.withValues(alpha: .5))),
-        const SizedBox(height: 8),
-        Sparkline(values: series, color: color),
+      );
+    }
+
+    return Container(
+      padding: const EdgeInsets.all(4),
+      decoration: BoxDecoration(
+        color: Theme.of(context).colorScheme.surface,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(
+            color: Theme.of(context)
+                .colorScheme
+                .outlineVariant
+                .withValues(alpha: .6)),
+      ),
+      child: Row(mainAxisSize: MainAxisSize.min, children: [
+        item(_SpendRange.week, 'W', const Key('spendW')),
+        item(_SpendRange.month, 'M', const Key('spendM')),
+        item(_SpendRange.year, 'Y', const Key('spendY')),
       ]),
     );
+  }
+
+  List<(String, int)> _bars(AppController c) {
+    final now = DateTime.now();
+    final lang = c.lang.value == 'bn' ? 'bn' : 'en';
+    int expenseBetween(DateTime s, DateTime e) => FinanceService.alive(c.txs)
+        .where((t) =>
+            t.type == TxType.expense &&
+            FinanceService.inRange(t.date, s, e))
+        .fold(0, (sum, t) => sum + t.amountMinor);
+    switch (_range) {
+      case _SpendRange.week:
+        final today = DateTime(now.year, now.month, now.day);
+        return [
+          for (var i = 6; i >= 0; i--)
+            (
+              DateFormat('E', lang)
+                  .format(today.subtract(Duration(days: i)))
+                  .substring(0, 1),
+              expenseBetween(today.subtract(Duration(days: i)),
+                  today.subtract(Duration(days: i - 1)))
+            )
+        ];
+      case _SpendRange.month:
+        final first = DateTime(now.year, now.month);
+        final days = DateTime(now.year, now.month + 1, 0).day;
+        final weeks = (days / 7).ceil();
+        return [
+          for (var w = 0; w < weeks; w++)
+            (
+              'W${w + 1}',
+              expenseBetween(first.add(Duration(days: w * 7)),
+                  first.add(Duration(days: math.min((w + 1) * 7, days))))
+            )
+        ];
+      case _SpendRange.year:
+        return [
+          for (var m = 1; m <= 12; m++)
+            (
+              DateFormat('MMM', lang).format(DateTime(now.year, m)).substring(0, 1),
+              expenseBetween(
+                  DateTime(now.year, m), DateTime(now.year, m + 1))
+            )
+        ];
+    }
   }
 }
