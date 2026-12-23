@@ -263,26 +263,36 @@ class TxTile extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
-              Text(
-                '${income ? '+' : '-'}${money(tx.amountMinor, c.currency.value)}',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  fontSize: 15,
-                  color: income
-                      ? AppTheme.incomeColor(context)
-                      : AppTheme.expenseColor(context),
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                DateFormat('h:mm a', c.lang.value == 'bn' ? 'bn' : 'en')
-                    .format(tx.date),
-                style: TextStyle(
-                    fontSize: 12,
-                    color: scheme.onSurface.withValues(alpha: .5)),
-              ),
-            ]),
+            Flexible(
+              child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.end,
+                  children: [
+                    FittedBox(
+                      fit: BoxFit.scaleDown,
+                      child: Text(
+                        '${income ? '+' : '-'}${money(tx.amountMinor, c.currency.value)}',
+                        maxLines: 1,
+                        style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            fontSize: 15,
+                            color: income
+                                ? AppTheme.incomeColor(context)
+                                : AppTheme.expenseColor(context),
+                          ),
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      DateFormat('h:mm a', c.lang.value == 'bn' ? 'bn' : 'en')
+                          .format(tx.date),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12,
+                          color: scheme.onSurface.withValues(alpha: .5)),
+                    ),
+                  ]),
+            ),
           ]),
         ),
       ),

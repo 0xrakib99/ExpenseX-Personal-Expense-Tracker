@@ -115,7 +115,8 @@ void main() {
     // Tap INCOME chip: expense rows disappear, income stays.
     await tester.tap(find.byKey(const Key('chipIncome')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Salary'), findsOneWidget);
+    // 'Salary' is both the tx title and its category subtitle.
+    expect(find.text('Salary'), findsNWidgets(2));
     expect(find.text('Bazar'), findsNothing);
     expect(find.text('Bus'), findsNothing);
     // Tap FOOD category chip: only Bazar.

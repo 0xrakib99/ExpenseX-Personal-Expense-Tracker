@@ -46,6 +46,8 @@ class _BudgetViewState extends State<BudgetView> {
             children: [
               Text(
                 'yourBudget'.tr.toUpperCase(),
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: const TextStyle(
                     fontSize: 30,
                     fontWeight: FontWeight.w900,
@@ -70,6 +72,8 @@ class _BudgetViewState extends State<BudgetView> {
                 _gradientCard(context, c, cur),
               const SizedBox(height: 22),
               Text('categoryBudgets'.tr,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
                   style: Theme.of(context)
                       .textTheme
                       .titleMedium
@@ -116,6 +120,8 @@ class _BudgetViewState extends State<BudgetView> {
             ),
             child: Text(
               label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
@@ -177,19 +183,22 @@ class _BudgetViewState extends State<BudgetView> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(
-            (_yearly ? 'yearly' : 'monthly').tr.toUpperCase(),
-            style: const TextStyle(
-                color: Colors.white70,
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.4),
+          Expanded(
+            child: Text(
+              (_yearly ? 'yearly' : 'monthly').tr.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                  color: Colors.white70,
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.4),
+            ),
           ),
-          const Spacer(),
           if (pct >= 100)
-            _badge('overBudget'.tr)
+            Flexible(child: _badge('overBudget'.tr))
           else if (pct >= 80)
-            _badge('nearBudget'.tr),
+            Flexible(child: _badge('nearBudget'.tr)),
           IconButton(
             visualDensity: VisualDensity.compact,
             icon: const Icon(Icons.edit_outlined, color: Colors.white),
@@ -211,6 +220,8 @@ class _BudgetViewState extends State<BudgetView> {
         ]),
         Text('$pct%',
             key: const Key('budgetPct'),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
                 color: Colors.white,
                 fontSize: 52,
@@ -245,6 +256,8 @@ class _BudgetViewState extends State<BudgetView> {
         decoration: BoxDecoration(
             color: Colors.white24, borderRadius: BorderRadius.circular(999)),
         child: Text(text,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
                 color: Colors.white,
                 fontSize: 11.5,
@@ -254,6 +267,8 @@ class _BudgetViewState extends State<BudgetView> {
   Widget _amount(String label, String value, {Color color = Colors.white}) =>
       Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Text(label.toUpperCase(),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
                 color: Colors.white60,
                 fontSize: 11,
@@ -301,11 +316,15 @@ class _BudgetViewState extends State<BudgetView> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Text(cat.name(lang),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700)),
                   Text(
                     monthly == null
                         ? 'noBudget'.tr
                         : '${money(spent, cur)} / ${money(budget, cur)}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
                     style: TextStyle(
                         fontSize: 12.5,
                         color: scheme.onSurface.withValues(alpha: .55)),
@@ -358,19 +377,27 @@ class _BudgetViewState extends State<BudgetView> {
                 ),
               ),
               const SizedBox(height: 6),
-              Row(
-                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                  children: [
-                    Text('${'spent'.tr}: ${money(spent, cur)}',
-                        style: const TextStyle(fontSize: 12)),
-                    Text('${'left'.tr}: ${money(left, cur)}',
-                        style: TextStyle(
-                            fontSize: 12,
-                            fontWeight: FontWeight.w700,
-                            color: left < 0
-                                ? AppTheme.expenseColor(context)
-                                : null)),
-                  ]),
+              Row(children: [
+                Expanded(
+                  child: Text('${'spent'.tr}: ${money(spent, cur)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(fontSize: 12)),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: Text('${'left'.tr}: ${money(left, cur)}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.end,
+                      style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          color: left < 0
+                              ? AppTheme.expenseColor(context)
+                              : null)),
+                ),
+              ]),
             ]),
           ),
         ],

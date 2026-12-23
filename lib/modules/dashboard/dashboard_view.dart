@@ -96,6 +96,8 @@ class _DashboardViewState extends State<DashboardView> {
           children: [
             Text(
               name.isEmpty ? 'welcome'.tr : '${'hello'.tr}, $name',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: Theme.of(context)
                   .textTheme
                   .titleLarge
@@ -105,6 +107,8 @@ class _DashboardViewState extends State<DashboardView> {
             Text(
               '${'balance'.tr}: ${money(totals.balance, cur)}',
               key: const Key('balanceText'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: TextStyle(
                 fontWeight: FontWeight.w700,
                 color: Theme.of(context)
@@ -140,15 +144,23 @@ class _DashboardViewState extends State<DashboardView> {
             ),
             const SizedBox(height: 18),
             Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                Text('recent'.tr,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-                TextButton(
-                    onPressed: widget.onSeeAll, child: Text('seeAll'.tr)),
+                Expanded(
+                  child: Text('recent'.tr,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: Theme.of(context)
+                          .textTheme
+                          .titleMedium
+                          ?.copyWith(fontWeight: FontWeight.w800)),
+                ),
+                const SizedBox(width: 8),
+                Flexible(
+                  child: TextButton(
+                      onPressed: widget.onSeeAll,
+                      child: Text('seeAll'.tr,
+                          maxLines: 1, overflow: TextOverflow.ellipsis)),
+                ),
               ],
             ),
             const SizedBox(height: 6),
@@ -202,23 +214,33 @@ class _DashboardViewState extends State<DashboardView> {
       ),
       child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
         Row(children: [
-          Text(label,
-              style: TextStyle(
-                fontSize: 12,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.4,
-                color: scheme.onSurface.withValues(alpha: .55),
-              )),
-          const Spacer(),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-            decoration: BoxDecoration(
-              color: color.withValues(alpha: .14),
-              borderRadius: BorderRadius.circular(999),
-            ),
-            child: Text(pctText,
+          Expanded(
+            child: Text(label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                    color: color, fontWeight: FontWeight.w800, fontSize: 12.5)),
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  letterSpacing: 1.4,
+                  color: scheme.onSurface.withValues(alpha: .55),
+                )),
+          ),
+          const SizedBox(width: 8),
+          Flexible(
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+              decoration: BoxDecoration(
+                color: color.withValues(alpha: .14),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(pctText,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                      color: color,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 12.5)),
+            ),
           ),
           IconButton(
             visualDensity: VisualDensity.compact,
@@ -227,9 +249,17 @@ class _DashboardViewState extends State<DashboardView> {
             onPressed: onAdd,
           ),
         ]),
-        Text(amount,
-            style: const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+        FittedBox(
+          fit: BoxFit.scaleDown,
+          alignment: Alignment.centerLeft,
+          child: Text(amount,
+              maxLines: 1,
+              style:
+                  const TextStyle(fontSize: 30, fontWeight: FontWeight.w900)),
+        ),
         Text('${'thisMonth'.tr} • ${'vsLastMonth'.tr}',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
             style: TextStyle(
                 fontSize: 12,
                 color: scheme.onSurface.withValues(alpha: .5))),
