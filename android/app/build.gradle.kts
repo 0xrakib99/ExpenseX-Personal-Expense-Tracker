@@ -20,11 +20,14 @@ android {
         applicationId = "com.rakib.expensex"
         // You can update the following values to match your application needs.
         // For more information, see: https://flutter.dev/to/review-gradle-config.
-        minSdk = flutter.minSdkVersion
-        targetSdk = flutter.targetSdkVersion
+        minSdk = 24
+        targetSdk = 34
         versionCode = flutter.versionCode
         versionName = flutter.versionName
+        ndk { abiFilters += listOf("armeabi-v7a", "arm64-v8a") }
     }
+
+    packaging { jniLibs { useLegacyPackaging = true } }
 
     buildTypes {
         release {
