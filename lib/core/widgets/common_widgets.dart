@@ -1,64 +1,327 @@
 import 'package:flutter/material.dart';
 import 'package:get/get.dart';
+import 'package:intl/intl.dart';
 import '../../app/controllers/app_controller.dart';
 import '../../app/models/models.dart';
+import '../../app/services/finance_service.dart';
+import '../theme/app_theme.dart';
 import '../utils/format_utils.dart';
 
-IconData categoryIcon(String key){
-  switch(key){
-    case 'food': return Icons.restaurant_rounded;
-    case 'shopping': return Icons.shopping_bag_rounded;
-    case 'transport': return Icons.directions_bus_rounded;
-    case 'education': return Icons.school_rounded;
-    case 'health': return Icons.favorite_rounded;
-    case 'entertainment': return Icons.movie_rounded;
-    case 'bills': return Icons.receipt_long_rounded;
-    case 'salary': return Icons.payments_rounded;
-    case 'business': return Icons.business_center_rounded;
-    default: return Icons.category_rounded;
+IconData categoryIcon(String key) {
+  switch (key) {
+    case 'food':
+      return Icons.restaurant_rounded;
+    case 'shopping':
+      return Icons.shopping_bag_rounded;
+    case 'transport':
+      return Icons.directions_bus_rounded;
+    case 'education':
+      return Icons.school_rounded;
+    case 'health':
+      return Icons.favorite_rounded;
+    case 'entertainment':
+      return Icons.movie_rounded;
+    case 'bills':
+      return Icons.receipt_long_rounded;
+    case 'salary':
+      return Icons.payments_rounded;
+    case 'business':
+      return Icons.business_center_rounded;
+    default:
+      return Icons.category_rounded;
   }
 }
-const categoryIconKeys=['food','shopping','transport','education','health',
-  'entertainment','bills','salary','business','other'];
-const categoryColors=[0xFF6C3CE9,0xFFFF7043,0xFF42A5F5,0xFF26A69A,0xFFEF5350,
-  0xFFFFCA28,0xFF66BB6A,0xFFAB47BC];
+
+const categoryIconKeys = [
+  'food', 'shopping', 'transport', 'education', 'health',
+  'entertainment', 'bills', 'salary', 'business', 'other'
+];
+const categoryColors = [
+  0xFF6C3CE9, 0xFFFF7043, 0xFF42A5F5, 0xFF26A69A,
+  0xFFEF5350, 0xFFFFCA28, 0xFF66BB6A, 0xFFAB47BC
+];
+
+/// Lime circular + button (screenshot style).
+class LimeFab extends StatelessWidget {
+  const LimeFab({super.key, required this.onPressed, this.tooltip});
+  final VoidCallback onPressed;
+  final String? tooltip;
+  @override
+  Widget build(BuildContext context) => FloatingActionButton(
+        key: const Key('limeFab'),
+        onPressed: onPressed,
+        tooltip: tooltip,
+        backgroundColor: AppTheme.lime,
+        foregroundColor: Colors.black,
+        shape: const CircleBorder(),
+        child: const Icon(Icons.add, size: 30),
+      );
+}
+
+/// Real-data sparkline. All-zero series draws an honest flat line.
+class Sparkline extends StatelessWidget {
+  const Sparkline({super.key, required this.values, required this.color});
+  final List<int> values;
+  final Color color;
+  @override
+  Widget build(BuildContext context) => CustomPaint(
+        size: const Size(double.infinity, 44),
+        painter: _SparkPainter(values, color),
+      );
+}
+
+class _SparkPainter extends CustomPainter {
+  _SparkPainter(this.values, this.color);
+  final List<int> values;
+  final Color color;
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (values.isEmpty) return;
+    final maxV = values.fold<int>(0, (m, v) => v > m ? v : m);
+    final points = <Offset>[];
+    for (var i = 0; i < values.length; i++) {
+      final x = values.length == 1
+          ? size.width / 2
+          : i * size.width / (values.length - 1);
+      final ratio = maxV == 0 ? 0.0 : values[i] / maxV;
+      final y = size.height - 4 - ratio * (size.height - 10);
+      points.add(Offset(x, maxV == 0 ? size.height / 2 : y));
+    }
+    final path = Path()..moveTo(points.first.dx, points.first.dy);
+    for (final p in points.skip(1)) {
+      path.lineTo(p.dx, p.dy);
+    }
+    final fill = Path.from(path)
+      ..lineTo(size.width, size.height)
+      ..lineTo(0, size.height)
+      ..close();
+    canvas.drawPath(
+        fill, Paint()..color = color.withValues(alpha: .16));
+    canvas.drawPath(
+        path,
+        Paint()
+          ..color = color
+          ..strokeWidth = 2.4
+          ..style = PaintingStyle.stroke
+          ..strokeJoin = StrokeJoin.round
+          ..strokeCap = StrokeCap.round);
+    canvas.drawCircle(points.last, 3.4, Paint()..color = color);
+  }
+
+  @override
+  bool shouldRepaint(_SparkPainter old) =>
+      old.values != values || old.color != color;
+}
+
+/// Filter value: null = ALL, 'income'/'expense', or a category id.
+class TxFilterChips extends StatelessWidget {
+  const TxFilterChips({
+    super.key,
+    required this.selected,
+    required this.onSelected,
+    this.extra,
+  });
+  final String? selected;
+  final ValueChanged<String?> onSelected;
+  final Widget? extra;
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<AppController>();
+    return Obx(() {
+      final cats = c.aliveCategories;
+      final lang = c.lang.value;
+      Widget chip(String label, String? value, Key key) => Padding(
+            padding: const EdgeInsets.only(right: 8),
+            child: ChoiceChip(
+              key: key,
+              label: Text(label.toUpperCase()),
+              selected: selected == value,
+              onSelected: (_) => onSelected(value),
+            ),
+          );
+      return SingleChildScrollView(
+        scrollDirection: Axis.horizontal,
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: Row(children: [
+          chip('all'.tr, null, const Key('chipAll')),
+          chip('income'.tr, 'income', const Key('chipIncome')),
+          chip('expense'.tr, 'expense', const Key('chipExpense')),
+          for (final cat in cats)
+            chip(cat.name(lang), cat.id, Key('chipCat-${cat.id}')),
+          ?extra,
+        ]),
+      );
+    });
+  }
+}
+
+bool txMatchesFilter(Tx t, String? filter) {
+  if (filter == null) return true;
+  if (filter == 'income') return t.type == TxType.income;
+  if (filter == 'expense') return t.type == TxType.expense;
+  return t.categoryId == filter;
+}
+
+String dayHeaderLabel(DateTime day, String lang, [DateTime? now]) {
+  final n = now ?? DateTime.now();
+  final today = DateTime(n.year, n.month, n.day);
+  if (day == today) return 'today'.tr.toUpperCase();
+  if (day == today.subtract(const Duration(days: 1))) {
+    return 'yesterday'.tr.toUpperCase();
+  }
+  return DateFormat('EEE, d MMM yyyy', lang == 'bn' ? 'bn' : 'en')
+      .format(day)
+      .toUpperCase();
+}
+
+/// Grouped TODAY / YESTERDAY / date sections of transaction rows.
+class GroupedTxList extends StatelessWidget {
+  const GroupedTxList({super.key, required this.txs, required this.onTap});
+  final List<Tx> txs;
+  final ValueChanged<Tx> onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<AppController>();
+    final lang = c.lang.value;
+    final groups = FinanceService.groupByDay(txs);
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        for (final (day, items) in groups) ...[
+          Padding(
+            padding: const EdgeInsets.fromLTRB(4, 16, 4, 8),
+            child: Text(
+              dayHeaderLabel(day, lang),
+              key: Key('dayHeader-${day.toIso8601String()}'),
+              style: TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                color: Theme.of(context).colorScheme.onSurface
+                    .withValues(alpha: .55),
+              ),
+            ),
+          ),
+          for (final t in items) TxTile(tx: t, onTap: () => onTap(t)),
+        ],
+      ],
+    );
+  }
+}
 
 class TxTile extends StatelessWidget {
-  const TxTile({super.key,required this.tx,this.onTap});
-  final Tx tx; final VoidCallback? onTap;
-  @override Widget build(BuildContext context){
-    final c=Get.find<AppController>();
-    final cat=c.categoryOf(tx.categoryId);
-    final income=tx.type==TxType.income;
-    return Card(child:ListTile(
-      onTap:onTap,
-      leading:CircleAvatar(backgroundColor:Color(cat.colorValue).withValues(alpha:.15),
-        child:Icon(categoryIcon(cat.iconKey),color:Color(cat.colorValue))),
-      title:Text(tx.title,maxLines:1,overflow:TextOverflow.ellipsis,
-        style:const TextStyle(fontWeight:FontWeight.w600)),
-      subtitle:Text('${cat.name(c.lang.value)} • ${fmtDate(tx.date,c.lang.value)}'),
-      trailing:Text('${income?'+':'-'}${money(tx.amountMinor,c.currency.value)}',
-        style:TextStyle(fontWeight:FontWeight.bold,
-          color:income?Colors.green.shade600:Colors.red.shade500)),
-    ));
+  const TxTile({super.key, required this.tx, this.onTap});
+  final Tx tx;
+  final VoidCallback? onTap;
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<AppController>();
+    final cat = c.categoryOf(tx.categoryId);
+    final income = tx.type == TxType.income;
+    final scheme = Theme.of(context).colorScheme;
+    final catColor = Color(cat.colorValue);
+    return Container(
+      margin: const EdgeInsets.only(bottom: 10),
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: scheme.outlineVariant.withValues(alpha: .6)),
+      ),
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(18),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+          child: Row(children: [
+            Container(
+              width: 46,
+              height: 46,
+              decoration: BoxDecoration(
+                color: catColor.withValues(alpha: .16),
+                borderRadius: BorderRadius.circular(14),
+              ),
+              child: Icon(categoryIcon(cat.iconKey), color: catColor),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(tx.title,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                          fontWeight: FontWeight.w700, fontSize: 15)),
+                  const SizedBox(height: 2),
+                  Text(cat.name(c.lang.value),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontSize: 12.5,
+                          color: scheme.onSurface.withValues(alpha: .55))),
+                ],
+              ),
+            ),
+            const SizedBox(width: 8),
+            Column(crossAxisAlignment: CrossAxisAlignment.end, children: [
+              Text(
+                '${income ? '+' : '-'}${money(tx.amountMinor, c.currency.value)}',
+                style: TextStyle(
+                  fontWeight: FontWeight.w800,
+                  fontSize: 15,
+                  color: income
+                      ? AppTheme.incomeColor(context)
+                      : AppTheme.expenseColor(context),
+                ),
+              ),
+              const SizedBox(height: 2),
+              Text(
+                DateFormat('h:mm a', c.lang.value == 'bn' ? 'bn' : 'en')
+                    .format(tx.date),
+                style: TextStyle(
+                    fontSize: 12,
+                    color: scheme.onSurface.withValues(alpha: .5)),
+              ),
+            ]),
+          ]),
+        ),
+      ),
+    );
   }
 }
+
 class EmptyState extends StatelessWidget {
-  const EmptyState({super.key,required this.title,required this.hint});
-  final String title,hint;
-  @override Widget build(BuildContext context)=>Center(child:Padding(
-    padding:const EdgeInsets.all(32),child:Column(mainAxisSize:MainAxisSize.min,
-      children:[Icon(Icons.account_balance_wallet_outlined,size:64,
-        color:Theme.of(context).colorScheme.primary),
-        const SizedBox(height:16),
-        Text(title,style:Theme.of(context).textTheme.titleMedium,
-          textAlign:TextAlign.center),
-        const SizedBox(height:8),Text(hint,textAlign:TextAlign.center)])));
+  const EmptyState({super.key, required this.title, required this.hint});
+  final String title, hint;
+  @override
+  Widget build(BuildContext context) => Center(
+        child: Padding(
+          padding: const EdgeInsets.all(32),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Icon(Icons.account_balance_wallet_outlined,
+                size: 64, color: Theme.of(context).colorScheme.primary),
+            const SizedBox(height: 16),
+            Text(title,
+                style: Theme.of(context).textTheme.titleMedium,
+                textAlign: TextAlign.center),
+            const SizedBox(height: 8),
+            Text(hint, textAlign: TextAlign.center),
+          ]),
+        ),
+      );
 }
+
 Future<bool> confirmDelete(BuildContext context) async =>
-  await Get.dialog<bool>(AlertDialog(
-    title:Text('confirmDelete'.tr),content:Text('confirmDeleteBody'.tr),
-    actions:[TextButton(onPressed:()=>Get.back(result:false),
-        child:Text('cancel'.tr)),
-      FilledButton(onPressed:()=>Get.back(result:true),
-        child:Text('delete'.tr))]))??false;
+    await Get.dialog<bool>(AlertDialog(
+      title: Text('confirmDelete'.tr),
+      content: Text('confirmDeleteBody'.tr),
+      actions: [
+        TextButton(
+            onPressed: () => Get.back(result: false),
+            child: Text('cancel'.tr)),
+        FilledButton(
+            onPressed: () => Get.back(result: true),
+            child: Text('delete'.tr)),
+      ],
+    )) ??
+    false;

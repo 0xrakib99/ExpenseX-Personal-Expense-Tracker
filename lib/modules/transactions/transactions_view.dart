@@ -10,56 +10,35 @@ class TransactionsView extends StatefulWidget {
   @override State<TransactionsView> createState()=>_TransactionsViewState();
 }
 class _TransactionsViewState extends State<TransactionsView> {
-  String _query=''; TxType? _type; String? _category; DateTimeRange? _range;
+  String _query=''; String? _filter; DateTimeRange? _range;
   @override Widget build(BuildContext context){
     final c=Get.find<AppController>();
     return Scaffold(
       appBar:AppBar(title:Text('history'.tr)),
       body:Column(children:[
-        Padding(padding:const EdgeInsets.fromLTRB(16,8,16,0),
+        Padding(padding:const EdgeInsets.fromLTRB(16,8,16,4),
           child:TextField(onChanged:(v)=>setState(()=>_query=v.toLowerCase()),
             decoration:InputDecoration(hintText:'search'.tr,
               prefixIcon:const Icon(Icons.search)))),
-        SingleChildScrollView(scrollDirection:Axis.horizontal,
-          padding:const EdgeInsets.all(12),child:Row(children:[
-            ChoiceChip(label:Text('all'.tr),selected:_type==null,
-              onSelected:(_)=>setState(()=>_type=null)),
-            const SizedBox(width:8),
-            ChoiceChip(label:Text('income'.tr),selected:_type==TxType.income,
-              onSelected:(_)=>setState(()=>_type=TxType.income)),
-            const SizedBox(width:8),
-            ChoiceChip(label:Text('expense'.tr),selected:_type==TxType.expense,
-              onSelected:(_)=>setState(()=>_type=TxType.expense)),
-            const SizedBox(width:8),
-            ActionChip(avatar:const Icon(Icons.date_range,size:18),
-              label:Text(_range==null?'filterDate'.tr:
-                '${fmtDate(_range!.start,c.lang.value)} - ${fmtDate(_range!.end,c.lang.value)}'),
-              onPressed:() async {
-                final r=await showDateRangePicker(context:context,
-                  firstDate:DateTime(2000),lastDate:DateTime(2100));
-                if(r!=null){ setState(()=>_range=r); }
-              }),
-            if(_range!=null) IconButton(icon:const Icon(Icons.clear),
-              tooltip:'clear'.tr,onPressed:()=>setState(()=>_range=null)),
-          ])),
-        SizedBox(height:44,child:Obx((){
-          final cats=c.aliveCategories; final lang=c.lang.value;
-          return ListView(scrollDirection:Axis.horizontal,
-            padding:const EdgeInsets.symmetric(horizontal:12),children:[
-              ChoiceChip(label:Text('all'.tr),selected:_category==null,
-                onSelected:(_)=>setState(()=>_category=null)),
-              for(final cat in cats) Padding(
-                padding:const EdgeInsets.only(left:8),
-                child:ChoiceChip(label:Text(cat.name(lang)),
-                  selected:_category==cat.id,
-                  onSelected:(_)=>setState(()=>_category=cat.id))),
-            ]);
-        })),
+        Padding(padding:const EdgeInsets.only(left:16),
+          child:TxFilterChips(selected:_filter,
+            onSelected:(v)=>setState(()=>_filter=v),
+            extra:Row(mainAxisSize:MainAxisSize.min,children:[
+              ActionChip(avatar:const Icon(Icons.date_range,size:18),
+                label:Text(_range==null?'filterDate'.tr:
+                  '${fmtDate(_range!.start,c.lang.value)} - ${fmtDate(_range!.end,c.lang.value)}'),
+                onPressed:() async {
+                  final r=await showDateRangePicker(context:context,
+                    firstDate:DateTime(2000),lastDate:DateTime(2100));
+                  if(r!=null){ setState(()=>_range=r); }
+                }),
+              if(_range!=null) IconButton(icon:const Icon(Icons.clear),
+                tooltip:'clear'.tr,onPressed:()=>setState(()=>_range=null)),
+            ]))),
         Expanded(child:Obx((){
           c.lang.value;
-          var list=c.aliveTxs.where((t){
-            if(_type!=null&&t.type!=_type) return false;
-            if(_category!=null&&t.categoryId!=_category) return false;
+          final list=c.aliveTxs.where((t){
+            if(!txMatchesFilter(t,_filter)) return false;
             if(_range!=null){
               final end=_range!.end.add(const Duration(days:1));
               if(t.date.isBefore(_range!.start)||!t.date.isBefore(end)){ return false; }
@@ -72,14 +51,13 @@ class _TransactionsViewState extends State<TransactionsView> {
             return EmptyState(title:'noTransactions'.tr,
               hint:'noTransactionsHint'.tr);
           }
-          return ListView.builder(padding:const EdgeInsets.all(16),
-            itemCount:list.length,itemBuilder:(_,i)=>TxTile(tx:list[i],
-              onTap:()=>Get.to(()=>TxDetailsView(tx:list[i]))));
+          return ListView(padding:const EdgeInsets.fromLTRB(16,4,16,96),
+            children:[GroupedTxList(txs:list,
+              onTap:(t)=>Get.to(()=>TxDetailsView(tx:t)))]);
         })),
       ]),
-      floatingActionButton:FloatingActionButton(
-        onPressed:()=>Get.to(()=>const TxFormView()),
-        child:const Icon(Icons.add)),
+      floatingActionButton:LimeFab(tooltip:'addTransaction'.tr,
+        onPressed:()=>Get.to(()=>const TxFormView())),
     );
   }
 }

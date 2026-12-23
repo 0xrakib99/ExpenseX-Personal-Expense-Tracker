@@ -46,7 +46,7 @@ class AppTranslations extends Translations {
     'next':'Next','getStarted':'Get started','skip':'Skip','yourName':'Your name',
     'nameOptional':'Name (optional)','welcome':'Welcome to ExpenseX',
     'budgetWarningBody':'You have used @pct% of your @what budget.',
-    'overall':'overall','version':'Version 1.0.0','about':'About',
+    'overall':'overall','today':'Today','yesterday':'Yesterday','expenses':'Expenses','vsLastMonth':'vs last month','yourBudget':'Your Budget','yearly':'Yearly','used':'used','left':'Left','yearlyNote':'Yearly budget = this month budget x 12; spent is this year actual expense.','version':'Version 1.0.0','about':'About',
     'aboutBody':'ExpenseX is a private, offline personal expense tracker. Your data stays on this device unless you export a backup.',
   },
   'bn_BD':{
@@ -94,7 +94,7 @@ class AppTranslations extends Translations {
     'next':'পরবর্তী','getStarted':'শুরু করুন','skip':'এড়িয়ে যান','yourName':'আপনার নাম',
     'nameOptional':'নাম (ঐচ্ছিক)','welcome':'ExpenseX-এ স্বাগতম',
     'budgetWarningBody':'আপনি @what বাজেটের @pct% ব্যবহার করেছেন।',
-    'overall':'সামগ্রিক','version':'সংস্করণ 1.0.0','about':'সম্পর্কে',
+    'overall':'সামগ্রিক','today':'আজ','yesterday':'গতকাল','expenses':'খরচ','vsLastMonth':'গত মাসের তুলনায়','yourBudget':'আপনার বাজেট','yearly':'বাৎসরিক','used':'ব্যবহৃত হয়েছে','left':'বাকি','yearlyNote':'বাৎসরিক বাজেট = এই মাসের বাজেট x ১২; খরচ এই বছরের আসল খরচ।','version':'সংস্করণ 1.0.0','about':'সম্পর্কে',
     'aboutBody':'ExpenseX একটি ব্যক্তিগত অফলাইন খরচ ট্র্যাকার। ব্যাকআপ রপ্তানি না করলে আপনার তথ্য এই ডিভাইসেই থাকে।',
   }};
 }
