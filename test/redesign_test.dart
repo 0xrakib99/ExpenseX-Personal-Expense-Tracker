@@ -143,12 +143,26 @@ void main() {
     await setup();
     await tester.pumpWidget(app(const TransactionsView()));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('TODAY'), findsOneWidget);
-    expect(find.text('YESTERDAY'), findsOneWidget);
+    // Dark reference design even in Light theme.
+    expect(find.text('ACTIVITY'), findsOneWidget);
+    expect(find.text('TRANSACTIONS'), findsOneWidget);
+    expect(find.text('Track every taka in and out'), findsOneWidget);
+    expect(find.byKey(const Key('activitySummaryGrid')), findsOneWidget);
+    expect(find.byKey(const Key('activityIncomeCard')), findsOneWidget);
+    expect(find.byKey(const Key('activityExpenseCard')), findsOneWidget);
+    final incPos = tester.getTopLeft(
+        find.byKey(const Key('activityIncomeCard')));
+    final expPos = tester.getTopLeft(
+        find.byKey(const Key('activityExpenseCard')));
+    expect(incPos.dy, expPos.dy); // side by side
+    expect(expPos.dx, greaterThan(incPos.dx));
+    expect(find.textContaining('TODAY —'), findsOneWidget);
+    expect(find.textContaining('YESTERDAY —'), findsOneWidget);
+    expect(find.text('SALARY'), findsWidgets); // chip + row
     await tester.tap(find.byKey(const Key('chipExpense')));
     await tester.pump(const Duration(milliseconds: 300));
-    expect(find.text('Salary'), findsNothing);
-    expect(find.text('Bazar'), findsOneWidget);
+    expect(find.text('SALARY'), findsOneWidget); // chip only
+    expect(find.text('BAZAR'), findsOneWidget);
     expect(find.byKey(const Key('limeFab')), findsOneWidget);
     expect(tester.takeException(), isNull);
   });

@@ -29,27 +29,24 @@ class _MainViewState extends State<MainView> {
       const TransactionsView(),
       const BudgetView(),
     ];
-    final dark = Theme.of(context).brightness == Brightness.dark;
     return Scaffold(
       body: IndexedStack(index: _index, children: pages),
       bottomNavigationBar: Container(
+        key: const Key('mainBottomNav'),
         decoration: BoxDecoration(
-          color: dark ? const Color(0xFF10150F) : Colors.white,
+          color: const Color(0xFF0D0618),
           border: Border(
-              top: BorderSide(
-                  color: Theme.of(context)
-                      .colorScheme
-                      .outlineVariant
-                      .withValues(alpha: .6))),
+            top: BorderSide(color: Colors.white.withValues(alpha: .08)),
+          ),
         ),
         child: SafeArea(
           top: false,
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+            padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
             child: Row(
               children: [
                 _navItem(0, Icons.home_rounded, 'home'.tr),
-                _navItem(1, Icons.receipt_long_rounded, 'activity'.tr),
+                _navItem(1, Icons.attach_money_rounded, 'activity'.tr),
                 _navItem(2, Icons.pie_chart_rounded, 'budget'.tr),
               ],
             ),
@@ -61,44 +58,28 @@ class _MainViewState extends State<MainView> {
 
   Widget _navItem(int i, IconData icon, String label) {
     final selected = _index == i;
+    final color = selected ? AppTheme.lime : const Color(0xFF8E87A3);
     return Expanded(
       child: InkWell(
         key: Key('nav$i'),
-        borderRadius: BorderRadius.circular(999),
         onTap: () => setState(() => _index = i),
-        child: Container(
-          padding: const EdgeInsets.symmetric(vertical: 9),
-          decoration: BoxDecoration(
-            color: selected ? AppTheme.lime : Colors.transparent,
-            borderRadius: BorderRadius.circular(999),
-          ),
-          child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
-            Icon(icon,
-                size: 19,
-                color: selected
-                    ? Colors.black
-                    : Theme.of(context)
-                        .colorScheme
-                        .onSurface
-                        .withValues(alpha: .6)),
-            const SizedBox(width: 6),
-            Flexible(
-              child: Text(label.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: 11,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: .8,
-                    color: selected
-                        ? Colors.black
-                        : Theme.of(context)
-                            .colorScheme
-                            .onSurface
-                            .withValues(alpha: .6),
-                  )),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 24, color: color),
+            const SizedBox(height: 4),
+            Text(
+              label.toUpperCase(),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontSize: 10.5,
+                fontWeight: FontWeight.w800,
+                letterSpacing: 1.2,
+                color: color,
+              ),
             ),
-          ]),
+          ],
         ),
       ),
     );
@@ -125,17 +106,20 @@ class _DashboardViewState extends State<DashboardView> {
         title: const Text('ExpenseX'),
         actions: [
           IconButton(
-              icon: const Icon(Icons.category_outlined),
-              tooltip: 'categories'.tr,
-              onPressed: () => Get.to(() => const CategoriesView())),
+            icon: const Icon(Icons.category_outlined),
+            tooltip: 'categories'.tr,
+            onPressed: () => Get.to(() => const CategoriesView()),
+          ),
           IconButton(
-              icon: const Icon(Icons.bar_chart_outlined),
-              tooltip: 'reports'.tr,
-              onPressed: () => Get.to(() => const ReportsView())),
+            icon: const Icon(Icons.bar_chart_outlined),
+            tooltip: 'reports'.tr,
+            onPressed: () => Get.to(() => const ReportsView()),
+          ),
           IconButton(
-              icon: const Icon(Icons.settings_outlined),
-              tooltip: 'settings'.tr,
-              onPressed: () => Get.to(() => const SettingsView())),
+            icon: const Icon(Icons.settings_outlined),
+            tooltip: 'settings'.tr,
+            onPressed: () => Get.to(() => const SettingsView()),
+          ),
         ],
       ),
       body: Obx(() {
@@ -149,13 +133,16 @@ class _DashboardViewState extends State<DashboardView> {
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 96),
           children: [
-            Text('yourTotalBalance'.tr.toUpperCase(),
-                key: const Key('totalBalanceTitle'),
-                style: const TextStyle(
-                    fontSize: 26,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: .4,
-                    height: 1.05)),
+            Text(
+              'yourTotalBalance'.tr.toUpperCase(),
+              key: const Key('totalBalanceTitle'),
+              style: const TextStyle(
+                fontSize: 26,
+                fontWeight: FontWeight.w900,
+                letterSpacing: .4,
+                height: 1.05,
+              ),
+            ),
             const SizedBox(height: 16),
             Container(
               key: const Key('balanceCard'),
@@ -168,58 +155,91 @@ class _DashboardViewState extends State<DashboardView> {
                   colors: [Color(0xFF8B5CF6), AppTheme.purpleDark],
                 ),
               ),
-              child:
-                  Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-                Row(children: [
-                  Expanded(
-                    child: Text('availableFunds'.tr.toUpperCase(),
-                        style: const TextStyle(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          'availableFunds'.tr.toUpperCase(),
+                          style: const TextStyle(
                             color: Colors.white70,
                             fontSize: 11,
                             fontWeight: FontWeight.w800,
-                            letterSpacing: 1.4)),
+                            letterSpacing: 1.4,
+                          ),
+                        ),
+                      ),
+                      const Icon(
+                        Icons.account_balance_wallet_rounded,
+                        color: Colors.white70,
+                        size: 20,
+                      ),
+                    ],
                   ),
-                  const Icon(Icons.account_balance_wallet_rounded,
-                      color: Colors.white70, size: 20),
-                ]),
-                const SizedBox(height: 8),
-                FittedBox(
-                  fit: BoxFit.scaleDown,
-                  alignment: Alignment.centerLeft,
-                  child: Text(money(totals.balance, cur),
+                  const SizedBox(height: 8),
+                  FittedBox(
+                    fit: BoxFit.scaleDown,
+                    alignment: Alignment.centerLeft,
+                    child: Text(
+                      money(totals.balance, cur),
                       key: const Key('balanceText'),
                       maxLines: 1,
                       style: const TextStyle(
-                          color: Colors.white,
-                          fontSize: 38,
-                          fontWeight: FontWeight.w900)),
-                ),
-                const SizedBox(height: 20),
-                Row(children: [
-                  _stat('income'.tr, money(month.income, cur),
-                      Icons.arrow_downward_rounded, AppTheme.incomeDark),
-                  _stat('expenses'.tr, money(month.expense, cur),
-                      Icons.arrow_upward_rounded, AppTheme.expenseDark),
-                  _stat('savedAmount'.tr, money(saved, cur),
-                      Icons.savings_rounded, AppTheme.lime),
-                ]),
-                const SizedBox(height: 8),
-                Text('thisMonth'.tr,
-                    style:
-                        const TextStyle(color: Colors.white60, fontSize: 12)),
-              ]),
+                        color: Colors.white,
+                        fontSize: 38,
+                        fontWeight: FontWeight.w900,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(height: 20),
+                  Row(
+                    children: [
+                      _stat(
+                        'income'.tr,
+                        money(month.income, cur),
+                        Icons.arrow_downward_rounded,
+                        AppTheme.incomeDark,
+                      ),
+                      _stat(
+                        'expenses'.tr,
+                        money(month.expense, cur),
+                        Icons.arrow_upward_rounded,
+                        AppTheme.expenseDark,
+                      ),
+                      _stat(
+                        'savedAmount'.tr,
+                        money(saved, cur),
+                        Icons.savings_rounded,
+                        AppTheme.lime,
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    'thisMonth'.tr,
+                    style: const TextStyle(color: Colors.white60, fontSize: 12),
+                  ),
+                ],
+              ),
             ),
             const SizedBox(height: 24),
-            Row(children: [
-              Expanded(
-                child: Text('spending'.tr.toUpperCase(),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'spending'.tr.toUpperCase(),
                     style: const TextStyle(
-                        fontSize: 18,
-                        fontWeight: FontWeight.w900,
-                        letterSpacing: .6)),
-              ),
-              _rangeToggle(),
-            ]),
+                      fontSize: 18,
+                      fontWeight: FontWeight.w900,
+                      letterSpacing: .6,
+                    ),
+                  ),
+                ),
+                _rangeToggle(),
+              ],
+            ),
             const SizedBox(height: 14),
             Container(
               key: const Key('spendingChart'),
@@ -228,10 +248,10 @@ class _DashboardViewState extends State<DashboardView> {
                 color: Theme.of(context).colorScheme.surface,
                 borderRadius: BorderRadius.circular(24),
                 border: Border.all(
-                    color: Theme.of(context)
-                        .colorScheme
-                        .outlineVariant
-                        .withValues(alpha: .6)),
+                  color: Theme.of(
+                    context,
+                  ).colorScheme.outlineVariant.withValues(alpha: .6),
+                ),
               ),
               child: SizedBox(
                 height: 170,
@@ -249,21 +269,22 @@ class _DashboardViewState extends State<DashboardView> {
                               decoration: BoxDecoration(
                                 color: b.$2 == maxV && b.$2 > 0
                                     ? AppTheme.lime
-                                    : AppTheme.purple
-                                        .withValues(alpha: .75),
+                                    : AppTheme.purple.withValues(alpha: .75),
                                 borderRadius: BorderRadius.circular(999),
                               ),
                             ),
                             const SizedBox(height: 8),
-                            Text(b.$1,
-                                maxLines: 1,
-                                style: TextStyle(
-                                    fontSize: 10,
-                                    fontWeight: FontWeight.w700,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurface
-                                        .withValues(alpha: .55))),
+                            Text(
+                              b.$1,
+                              maxLines: 1,
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Theme.of(
+                                  context,
+                                ).colorScheme.onSurface.withValues(alpha: .55),
+                              ),
+                            ),
                           ],
                         ),
                       ),
@@ -272,20 +293,27 @@ class _DashboardViewState extends State<DashboardView> {
               ),
             ),
             const SizedBox(height: 24),
-            Row(children: [
-              Expanded(
-                child: Text('recent'.tr,
-                    style: Theme.of(context)
-                        .textTheme
-                        .titleMedium
-                        ?.copyWith(fontWeight: FontWeight.w800)),
-              ),
-              TextButton(
-                  onPressed: widget.onSeeAll, child: Text('seeAll'.tr)),
-            ]),
+            Row(
+              children: [
+                Expanded(
+                  child: Text(
+                    'recent'.tr,
+                    style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                ),
+                TextButton(
+                  onPressed: widget.onSeeAll,
+                  child: Text('seeAll'.tr),
+                ),
+              ],
+            ),
             if (recent.isEmpty)
               EmptyState(
-                  title: 'noTransactions'.tr, hint: 'noTransactionsHint'.tr)
+                title: 'noTransactions'.tr,
+                hint: 'noTransactionsHint'.tr,
+              )
             else
               GroupedTxList(
                 txs: recent,
@@ -303,33 +331,44 @@ class _DashboardViewState extends State<DashboardView> {
 
   Widget _stat(String label, String value, IconData icon, Color color) =>
       Expanded(
-        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Row(children: [
-            Icon(icon, size: 14, color: color),
-            const SizedBox(width: 4),
-            Flexible(
-              child: Text(label.toUpperCase(),
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: const TextStyle(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Row(
+              children: [
+                Icon(icon, size: 14, color: color),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    label.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
                       color: Colors.white70,
                       fontSize: 10,
                       fontWeight: FontWeight.w800,
-                      letterSpacing: .8)),
+                      letterSpacing: .8,
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ]),
-          const SizedBox(height: 4),
-          FittedBox(
-            fit: BoxFit.scaleDown,
-            alignment: Alignment.centerLeft,
-            child: Text(value,
+            const SizedBox(height: 4),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              alignment: Alignment.centerLeft,
+              child: Text(
+                value,
                 maxLines: 1,
                 style: const TextStyle(
-                    color: Colors.white,
-                    fontSize: 15,
-                    fontWeight: FontWeight.w900)),
-          ),
-        ]),
+                  color: Colors.white,
+                  fontSize: 15,
+                  fontWeight: FontWeight.w900,
+                ),
+              ),
+            ),
+          ],
+        ),
       );
 
   Widget _rangeToggle() {
@@ -347,16 +386,18 @@ class _DashboardViewState extends State<DashboardView> {
             color: selected ? AppTheme.lime : Colors.transparent,
             borderRadius: BorderRadius.circular(999),
           ),
-          child: Text(label,
-              style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w900,
-                  color: selected
-                      ? Colors.black
-                      : Theme.of(context)
-                          .colorScheme
-                          .onSurface
-                          .withValues(alpha: .6))),
+          child: Text(
+            label,
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w900,
+              color: selected
+                  ? Colors.black
+                  : Theme.of(
+                      context,
+                    ).colorScheme.onSurface.withValues(alpha: .6),
+            ),
+          ),
         ),
       );
     }
@@ -367,16 +408,19 @@ class _DashboardViewState extends State<DashboardView> {
         color: Theme.of(context).colorScheme.surface,
         borderRadius: BorderRadius.circular(999),
         border: Border.all(
-            color: Theme.of(context)
-                .colorScheme
-                .outlineVariant
-                .withValues(alpha: .6)),
+          color: Theme.of(
+            context,
+          ).colorScheme.outlineVariant.withValues(alpha: .6),
+        ),
       ),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        item(_SpendRange.week, 'W', const Key('spendW')),
-        item(_SpendRange.month, 'M', const Key('spendM')),
-        item(_SpendRange.year, 'Y', const Key('spendY')),
-      ]),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          item(_SpendRange.week, 'W', const Key('spendW')),
+          item(_SpendRange.month, 'M', const Key('spendM')),
+          item(_SpendRange.year, 'Y', const Key('spendY')),
+        ],
+      ),
     );
   }
 
@@ -384,9 +428,10 @@ class _DashboardViewState extends State<DashboardView> {
     final now = DateTime.now();
     final lang = c.lang.value == 'bn' ? 'bn' : 'en';
     int expenseBetween(DateTime s, DateTime e) => FinanceService.alive(c.txs)
-        .where((t) =>
-            t.type == TxType.expense &&
-            FinanceService.inRange(t.date, s, e))
+        .where(
+          (t) =>
+              t.type == TxType.expense && FinanceService.inRange(t.date, s, e),
+        )
         .fold(0, (sum, t) => sum + t.amountMinor);
     switch (_range) {
       case _SpendRange.week:
@@ -394,12 +439,15 @@ class _DashboardViewState extends State<DashboardView> {
         return [
           for (var i = 6; i >= 0; i--)
             (
-              DateFormat('E', lang)
-                  .format(today.subtract(Duration(days: i)))
-                  .substring(0, 1),
-              expenseBetween(today.subtract(Duration(days: i)),
-                  today.subtract(Duration(days: i - 1)))
-            )
+              DateFormat(
+                'E',
+                lang,
+              ).format(today.subtract(Duration(days: i))).substring(0, 1),
+              expenseBetween(
+                today.subtract(Duration(days: i)),
+                today.subtract(Duration(days: i - 1)),
+              ),
+            ),
         ];
       case _SpendRange.month:
         final first = DateTime(now.year, now.month);
@@ -409,18 +457,22 @@ class _DashboardViewState extends State<DashboardView> {
           for (var w = 0; w < weeks; w++)
             (
               'W${w + 1}',
-              expenseBetween(first.add(Duration(days: w * 7)),
-                  first.add(Duration(days: math.min((w + 1) * 7, days))))
-            )
+              expenseBetween(
+                first.add(Duration(days: w * 7)),
+                first.add(Duration(days: math.min((w + 1) * 7, days))),
+              ),
+            ),
         ];
       case _SpendRange.year:
         return [
           for (var m = 1; m <= 12; m++)
             (
-              DateFormat('MMM', lang).format(DateTime(now.year, m)).substring(0, 1),
-              expenseBetween(
-                  DateTime(now.year, m), DateTime(now.year, m + 1))
-            )
+              DateFormat(
+                'MMM',
+                lang,
+              ).format(DateTime(now.year, m)).substring(0, 1),
+              expenseBetween(DateTime(now.year, m), DateTime(now.year, m + 1)),
+            ),
         ];
     }
   }
