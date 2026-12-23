@@ -1,0 +1,15 @@
+import 'package:intl/intl.dart';
+import '../constants/app_constants.dart';
+String money(int minor,String currency){
+  final sym=AppConstants.currencies[currency]??currency;
+  final v=minor/100;
+  final fmt=NumberFormat('#,##0.##');
+  final sign=v<0?'-':'';
+  return '$sign$sym${fmt.format(v.abs())}';
+}
+int? parseAmountMinor(String s){
+  final v=double.tryParse(s.trim().replaceAll(',',''));
+  if(v==null||v<=0||v>999999999) return null;
+  return (v*100).round();
+}
+String fmtDate(DateTime d,String lang)=>DateFormat('d MMM yyyy',lang=='bn'?'bn':'en').format(d);
