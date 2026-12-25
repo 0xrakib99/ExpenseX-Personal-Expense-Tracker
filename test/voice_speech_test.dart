@@ -13,16 +13,16 @@ void main() {
       expect(c, ['bn_BD', 'bn_IN', 'en_US', null]);
     });
 
-    test('Bangla not listed: still asks bn_BD once, then system', () {
+    test('Bangla not listed: bn_BD, then English, system, default', () {
       final c = voiceLocaleCandidates(
         lang: 'bn',
         availableIds: ['en_US'],
         systemLocaleId: 'en_GB',
       );
-      expect(c, ['bn_BD', 'en_GB', 'en_US', null]);
+      expect(c, ['bn_BD', 'en_US', 'en_GB', null]);
     });
 
-    test('English: en_US first, then system, Bangla, default', () {
+    test('English: en_US first, then Bangla, system, default', () {
       final c = voiceLocaleCandidates(
         lang: 'en',
         availableIds: ['bn_BD', 'en_GB', 'en_US'],
@@ -31,9 +31,19 @@ void main() {
       expect(c, ['en_US', 'en_GB', 'bn_BD', null]);
     });
 
-    test('no locales at all still gives a usable chain', () {
+    test('no locales listed: explicit bn_BD then en_US then default', () {
+      // v16 bug: this chain was [bn_BD, null], so a phone without a
+      // Bangla voice pack never tried English and dead-ended.
       final c = voiceLocaleCandidates(lang: 'bn', availableIds: const []);
-      expect(c, ['bn_BD', null]);
+      expect(c, ['bn_BD', 'en_US', null]);
+      final e = voiceLocaleCandidates(lang: 'en', availableIds: const []);
+      expect(e, ['en_US', 'bn_BD', null]);
+      final a = voiceLocaleCandidates(
+        lang: 'bn',
+        availableIds: const [],
+        systemLocaleId: 'bn_BD',
+      );
+      expect(a, ['bn_BD', 'en_US', null]);
     });
   });
 
@@ -72,6 +82,7 @@ void main() {
         voiceErrorShouldTryNextLocale('error_language_not_supported'),
         isTrue,
       );
+      expect(voiceErrorShouldTryNextLocale('error_client'), isTrue);
       expect(voiceErrorShouldTryNextLocale('error_no_match'), isFalse);
       expect(voiceErrorShouldAutoRetry('error_recognizer_busy'), isTrue);
       expect(voiceErrorShouldAutoRetry('error_network'), isFalse);
@@ -85,6 +96,9 @@ void main() {
         'voiceMicBusy',
         'voicePermissionDenied',
         'voiceNoSpeech',
+        'voiceLangAuto',
+        'voiceLangLabel',
+        'voiceLocaleFallback',
       ]) {
         expect(keys['bn_BD']![k], isNotEmpty, reason: 'bn $k');
         expect(keys['en_US']![k], isNotEmpty, reason: 'en $k');

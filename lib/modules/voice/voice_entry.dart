@@ -105,23 +105,32 @@ List<String?> voiceLocaleCandidates({
     }
   }
 
-  if (lang == 'bn') {
+  // Always ask for bn_BD and en_US explicitly, listed or not: when
+  // locales() times out the list is empty, and the old chain was just
+  // [bn_BD, null] -- English was never tried, so a phone without a
+  // Bangla voice pack dead-ended with "language not found" (v16 bug).
+  void bangla() {
     addExact('bn_bd');
-    addPrefix('bn');
-    // Even when the phone does not list Bangla, ask for bn_BD once:
-    // some recognizers accept it without listing it.
-    if (out.isEmpty) add('bn_BD');
-    add(systemLocaleId);
-    addExact('en_us');
-    addPrefix('en');
-  } else {
-    addExact('en_us');
-    addPrefix('en');
-    if (out.isEmpty) add('en_US');
-    add(systemLocaleId);
-    addExact('bn_bd');
+    add('bn_BD');
     addPrefix('bn');
   }
+
+  void english() {
+    addExact('en_us');
+    add('en_US');
+    addPrefix('en');
+  }
+
+  if (lang == 'en') {
+    english();
+    bangla();
+  } else {
+    // 'bn' and 'auto' (app language Bangla) both try Bangla first,
+    // then fall back to English automatically.
+    bangla();
+    english();
+  }
+  add(systemLocaleId);
   add(null);
   return out;
 }
@@ -142,8 +151,12 @@ String voiceErrorTranslationKey(String errorMsg) {
 }
 
 /// Language-pack errors mean: try the next locale candidate.
-bool voiceErrorShouldTryNextLocale(String errorMsg) =>
-    errorMsg.toLowerCase().contains('language');
+bool voiceErrorShouldTryNextLocale(String errorMsg) {
+  final e = errorMsg.toLowerCase();
+  // Some OEM recognizers report a missing language pack as a generic
+  // client error; trying the next locale is harmless either way.
+  return e.contains('language') || e.contains('client');
+}
 
 /// Busy recognizer usually clears after a short wait: retry once.
 bool voiceErrorShouldAutoRetry(String errorMsg) =>
@@ -241,7 +254,9 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
   }
 
   Future<List<String?>> _loadCandidates() async {
-    final lang = Get.find<AppController>().lang.value;
+    final c = Get.find<AppController>();
+    final pref = c.voiceLang.value;
+    final lang = pref == 'auto' ? c.lang.value : pref;
     List<String> ids = const [];
     // Do NOT await locales() without a timeout: on Android 13+ the
     // plugin's locales() can never answer (on-device check with no
@@ -454,6 +469,24 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
                     : scheme.onSurface,
               ),
             ),
+            const SizedBox(height: 14),
+            Obx(() {
+              final pref = c.voiceLang.value;
+              c.lang.value;
+              return SegmentedButton<String>(
+                key: const Key('voiceLangSelector'),
+                segments: [
+                  ButtonSegment(value: 'auto', label: Text('voiceLangAuto'.tr)),
+                  const ButtonSegment(value: 'bn', label: Text('বাংলা')),
+                  const ButtonSegment(value: 'en', label: Text('English')),
+                ],
+                selected: {pref},
+                onSelectionChanged: (s) async {
+                  await c.setVoiceLang(s.first);
+                  if (mounted) _start(fresh: true);
+                },
+              );
+            }),
             const SizedBox(height: 16),
             Text(
               _state == _ListenState.error

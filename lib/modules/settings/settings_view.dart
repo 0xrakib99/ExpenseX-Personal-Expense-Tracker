@@ -21,6 +21,7 @@ class SettingsView extends StatelessWidget {
         final lang=c.lang.value; final dark=c.dark.value;
         final cur=c.currency.value; final name=c.profileName.value;
         final lock=c.lockEnabled.value; final bio=c.biometricEnabled.value;
+        final voiceLang=c.voiceLang.value;
         return ListView(padding:const EdgeInsets.all(16),children:[
           Card(child:ListTile(
             leading:CircleAvatar(child:Text(name.isEmpty?'E':name[0].toUpperCase())),
@@ -40,6 +41,19 @@ class SettingsView extends StatelessWidget {
                     ButtonSegment(value:'en',label:Text('English'))],
                   selected:{lang},
                   onSelectionChanged:(s)=>c.setLang(s.first))),
+              ])),
+            Padding(padding:const EdgeInsets.fromLTRB(16,12,16,4),
+              child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[
+                Row(children:[const Icon(Icons.mic_outlined),const SizedBox(width:16),
+                  Text('voiceLangLabel'.tr)]),
+                const SizedBox(height:10),
+                SizedBox(width:double.infinity,child:SegmentedButton<String>(
+                  key:const Key('voiceLangSetting'),
+                  segments:[ButtonSegment(value:'auto',label:Text('voiceLangAuto'.tr)),
+                    const ButtonSegment(value:'bn',label:Text('বাংলা')),
+                    const ButtonSegment(value:'en',label:Text('English'))],
+                  selected:{voiceLang},
+                  onSelectionChanged:(s)=>c.setVoiceLang(s.first))),
               ])),
             Padding(padding:const EdgeInsets.fromLTRB(16,12,16,12),
               child:Column(crossAxisAlignment:CrossAxisAlignment.start,children:[

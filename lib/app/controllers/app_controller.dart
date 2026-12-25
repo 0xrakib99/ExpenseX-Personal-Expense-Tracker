@@ -19,6 +19,7 @@ class AppController extends GetxController {
   final profileName=''.obs;
   final lockEnabled=false.obs; final biometricEnabled=false.obs;
   final hideBalance=false.obs;
+  final voiceLang='auto'.obs;
   final ready=false.obs;
   final _secure=const FlutterSecureStorage();
 
@@ -51,6 +52,8 @@ class AppController extends GetxController {
     lockEnabled.value=s['lockEnabled'] as bool? ?? false;
     biometricEnabled.value=s['biometricEnabled'] as bool? ?? false;
     hideBalance.value=s['hideBalance'] as bool? ?? false;
+    final vl=s['voiceLang'] as String? ?? 'auto';
+    voiceLang.value=['auto','bn','en'].contains(vl)?vl:'auto';
     ready.value=true;
     try{
       if(Get.context!=null){
@@ -63,7 +66,7 @@ class AppController extends GetxController {
     'lang':lang.value,'dark':dark.value,'currency':currency.value,
     'profileName':profileName.value,
     'lockEnabled':lockEnabled.value,'biometricEnabled':biometricEnabled.value,
-    'hideBalance':hideBalance.value});
+    'hideBalance':hideBalance.value,'voiceLang':voiceLang.value});
   Future<void> setLang(String v) async { lang.value=v; await _saveSettings();
     Get.updateLocale(v=='bn'?const Locale('bn','BD'):const Locale('en','US')); }
   Future<void> setDark(bool v) async { dark.value=v; await _saveSettings();
@@ -72,6 +75,9 @@ class AppController extends GetxController {
   Future<void> setProfileName(String v) async { profileName.value=v.trim(); await _saveSettings(); }
   Future<void> setHideBalance(bool v) async { hideBalance.value=v; await _saveSettings(); }
   Future<void> toggleHideBalance()=>setHideBalance(!hideBalance.value);
+  Future<void> setVoiceLang(String v) async {
+    voiceLang.value=['auto','bn','en'].contains(v)?v:'auto';
+    await _saveSettings(); }
   Future<void> saveTx(Tx t) async {
     await store.saveTx(t);
     final i=txs.indexWhere((e)=>e.id==t.id);

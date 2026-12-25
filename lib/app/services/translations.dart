@@ -141,7 +141,7 @@ class AppTranslations extends Translations {
       'left': 'Left',
       'yearlyNote':
           'Yearly budget = this month budget x 12; spent is this year actual expense.',
-      'version': 'Version 1.0.0+16',
+      'version': 'Version 1.0.0+17',
       'about': 'About',
       'hideBalance': 'Hide balance',
       'showBalance': 'Show balance',
@@ -161,11 +161,13 @@ class AppTranslations extends Translations {
       'voiceNetworkError':
           'Voice needs internet on this phone and the connection failed. Check internet and try again, or add manually.',
       'voiceLanguageUnavailable':
-          'This phone does not have the voice language pack for your app language. Try again, or add manually.',
+          'No voice language worked on this phone. Pick English above and try again, or add manually. Optional: install Bangla voice in Google app Settings > Voice > Offline speech recognition.',
+      'voiceLangAuto': 'Auto',
+      'voiceLangLabel': 'Voice language',
       'voiceMicBusy':
           'The microphone is busy or could not start. Close other apps using the mic and try again.',
       'voiceLocaleFallback':
-          'Your app language voice was not found on this phone, using the phone voice language.',
+          'Bangla voice was not found on this phone, so English voice is listening. Say it in English, e.g. "potato 50 taka". Optional: install Bangla in Google app Settings > Voice > Offline speech recognition.',
       'voiceConfirmTitle': 'Check and save',
       'voiceNoAmount': 'No amount was heard — please type the amount.',
       'aboutBody':
@@ -309,7 +311,7 @@ class AppTranslations extends Translations {
       'left': 'বাকি',
       'yearlyNote':
           'বাৎসরিক বাজেট = এই মাসের বাজেট x ১২; খরচ এই বছরের আসল খরচ।',
-      'version': 'সংস্করণ 1.0.0+16',
+      'version': 'সংস্করণ 1.0.0+17',
       'about': 'সম্পর্কে',
       'hideBalance': 'ব্যালান্স লুকান',
       'showBalance': 'ব্যালান্স দেখান',
@@ -330,11 +332,13 @@ class AppTranslations extends Translations {
       'voiceNetworkError':
           'এই ফোনে ভয়েসের জন্য ইন্টারনেট লাগে, সংযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, অথবা হাতে লিখে যোগ করুন।',
       'voiceLanguageUnavailable':
-          'এই ফোনে অ্যাপের ভাষার ভয়েস প্যাক নেই। আবার চেষ্টা করুন, অথবা হাতে লিখে যোগ করুন।',
+          'এই ফোনে কোনো ভয়েস ভাষা কাজ করেনি। উপরে English বেছে আবার চেষ্টা করুন, অথবা হাতে লিখে যোগ করুন। চাইলে Google app Settings > Voice > Offline speech recognition থেকে বাংলা voice install করতে পারেন।',
+      'voiceLangAuto': 'অটো',
+      'voiceLangLabel': 'ভয়েসের ভাষা',
       'voiceMicBusy':
           'মাইক্রোফোন ব্যস্ত আছে বা চালু হয়নি। মাইক ব্যবহার করা অন্য অ্যাপ বন্ধ করে আবার চেষ্টা করুন।',
       'voiceLocaleFallback':
-          'এই ফোনে অ্যাপের ভাষার ভয়েস পাওয়া যায়নি, ফোনের ভয়েস ভাষা ব্যবহার হচ্ছে।',
+          'এই ফোনে বাংলা ভয়েস পাওয়া যায়নি, তাই English ভয়েস শুনছে। English-এ বলুন, যেমন "potato 50 taka"। চাইলে Google app Settings > Voice > Offline speech recognition থেকে বাংলা install করতে পারেন।',
       'voiceConfirmTitle': 'যাচাই করে সংরক্ষণ করুন',
       'voiceNoAmount': 'টাকার পরিমাণ শোনা যায়নি — পরিমাণটি লিখে দিন।',
       'aboutBody':
