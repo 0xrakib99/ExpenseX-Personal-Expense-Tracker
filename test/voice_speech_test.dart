@@ -99,10 +99,22 @@ void main() {
         'voiceLangAuto',
         'voiceLangLabel',
         'voiceLocaleFallback',
+        'voiceNative',
       ]) {
         expect(keys['bn_BD']![k], isNotEmpty, reason: 'bn $k');
         expect(keys['en_US']![k], isNotEmpty, reason: 'en $k');
       }
+    });
+  });
+
+  group('native voice fallback language', () {
+    test('auto follows app language', () {
+      expect(nativeVoiceLanguage('auto', 'bn'), 'bn-BD');
+      expect(nativeVoiceLanguage('auto', 'en'), 'en-US');
+    });
+    test('explicit preference wins', () {
+      expect(nativeVoiceLanguage('en', 'bn'), 'en-US');
+      expect(nativeVoiceLanguage('bn', 'en'), 'bn-BD');
     });
   });
 }

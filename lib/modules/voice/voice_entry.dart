@@ -26,7 +26,10 @@ class VoiceMicButton extends StatelessWidget {
       width: double.infinity,
       child: FilledButton.icon(
         key: buttonKey,
-        onPressed: () => startVoiceEntry(context),
+        onPressed: () {
+          HapticFeedback.mediumImpact();
+          startVoiceEntry(context);
+        },
         icon: const Icon(Icons.mic_rounded, size: 22),
         label: Text(
           'voiceAdd'.tr,
@@ -48,12 +51,19 @@ class VoiceMicButton extends StatelessWidget {
 /// Full flow: listen -> parse -> confirm/edit sheet -> save through the
 /// existing controller path. Never auto-saves.
 Future<void> startVoiceEntry(BuildContext context) async {
-  final result = await showModalBottomSheet<_VoiceOutcome>(
-    context: context,
-    isScrollControlled: true,
-    showDragHandle: true,
-    builder: (_) => const _VoiceListeningSheet(),
-  );
+  _VoiceOutcome? result;
+  try {
+    result = await showModalBottomSheet<_VoiceOutcome>(
+      context: context,
+      isScrollControlled: true,
+      showDragHandle: true,
+      builder: (_) => const _VoiceListeningSheet(),
+    );
+  } catch (e) {
+    // Never fail silently: the tap must always produce visible feedback.
+    Get.snackbar('ExpenseX', '${'voiceUnavailable'.tr} ($e)');
+    return;
+  }
   if (result == null || !context.mounted) return;
   if (result.manual) {
     await Get.to(() => const TxFormView());
@@ -162,6 +172,13 @@ bool voiceErrorShouldTryNextLocale(String errorMsg) {
 bool voiceErrorShouldAutoRetry(String errorMsg) =>
     errorMsg.toLowerCase().contains('busy');
 
+/// Language tag for the native Android RecognizerIntent fallback
+/// (Google voice dialog), which bypasses the speech plugin entirely.
+String nativeVoiceLanguage(String pref, String appLang) {
+  final lang = pref == 'auto' ? appLang : pref;
+  return lang == 'en' ? 'en-US' : 'bn-BD';
+}
+
 enum _ListenState { starting, listening, error }
 
 class _VoiceListeningSheet extends StatefulWidget {
@@ -183,6 +200,16 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
   bool _transitioning = false;
   double _soundLevel = 0;
   DateTime? _listenStartedAt;
+  String _debug = 'sheet_opened';
+  bool _nativeRunning = false;
+  bool _nativeTried = false;
+  bool _onDevicePass = true;
+  bool _nativeOnlineTried = false;
+
+  void _setDebug(String step) {
+    _debug = step;
+    if (mounted) setState(() {});
+  }
 
   bool get _localeFallback => _attempt > 0;
 
@@ -215,26 +242,36 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       _finished = false;
       _attempt = 0;
       _autoRetried = false;
+      _onDevicePass = true;
+      _nativeOnlineTried = false;
       _soundLevel = 0;
     });
+    _setDebug('initializing_recognizer');
     bool available = false;
     try {
-      available = await _speech.initialize(
-        onError: _onError,
-        onStatus: _onStatus,
-        // No Bluetooth headset support: without this the plugin also
-        // requests BLUETOOTH_CONNECT, which is not in the manifest.
-        options: [SpeechToText.androidNoBluetooth],
-        finalTimeout: const Duration(seconds: 3),
-      );
-    } catch (_) {
+      // Timeout: on Rakib's phone initialize() can hang forever, which
+      // looked like "mic tap does nothing" (v17 report).
+      available = await _speech
+          .initialize(
+            onError: _onError,
+            onStatus: _onStatus,
+            // No Bluetooth headset support: without this the plugin also
+            // requests BLUETOOTH_CONNECT, which is not in the manifest.
+            options: [SpeechToText.androidNoBluetooth],
+            finalTimeout: const Duration(seconds: 3),
+          )
+          .timeout(const Duration(seconds: 4));
+    } catch (e) {
       available = false;
+      _setDebug('initialize_failed: $e');
     }
     if (!mounted) return;
     if (!available) {
       var hasPermission = true;
       try {
-        hasPermission = await _speech.hasPermission;
+        hasPermission = await _speech.hasPermission.timeout(
+          const Duration(seconds: 2),
+        );
       } catch (_) {}
       if (!mounted) return;
       setState(() {
@@ -246,8 +283,12 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
             ? 'recognizer_not_available'
             : 'microphone_permission_denied';
       });
+      // Plugin path is dead on this phone: go straight to the native
+      // Google voice dialog instead of leaving a dead sheet.
+      if (!_nativeTried) await _nativeVoice(auto: true);
       return;
     }
+    _setDebug('recognizer_ready_loading_locales');
     _candidates = await _loadCandidates();
     if (!mounted) return;
     await _listenAttempt();
@@ -285,29 +326,38 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       _soundLevel = 0;
     });
     _listenStartedAt = DateTime.now();
+    _setDebug(
+      'listening_${_onDevicePass ? 'offline' : 'online'}_attempt_${_attempt + 1}:${_candidates[_attempt] ?? 'default'}',
+    );
     try {
-      final started = await _speech.listen(
-        onResult: _onResult,
-        onSoundLevelChange: (level) {
-          if (!mounted || _state != _ListenState.listening) return;
-          final v = ((level + 2) / 12).clamp(0.0, 1.0);
-          if ((v - _soundLevel).abs() > 0.04) {
-            setState(() => _soundLevel = v);
-          }
-        },
-        listenOptions: SpeechListenOptions(
-          partialResults: true,
-          cancelOnError: false,
-          listenMode: ListenMode.dictation,
-          localeId: _candidates[_attempt],
-          listenFor: const Duration(seconds: 30),
-          pauseFor: const Duration(seconds: 6),
-        ),
-      );
+      final started = await _speech
+          .listen(
+            onResult: _onResult,
+            onSoundLevelChange: (level) {
+              if (!mounted || _state != _ListenState.listening) return;
+              final v = ((level + 2) / 12).clamp(0.0, 1.0);
+              if ((v - _soundLevel).abs() > 0.04) {
+                setState(() => _soundLevel = v);
+              }
+            },
+            listenOptions: SpeechListenOptions(
+              partialResults: true,
+              cancelOnError: false,
+              // Offline first: on-device recognition, no internet needed
+              // (needs the Bangla/English voice pack on the phone).
+              onDevice: _onDevicePass,
+              listenMode: ListenMode.dictation,
+              localeId: _candidates[_attempt],
+              listenFor: const Duration(seconds: 30),
+              pauseFor: const Duration(seconds: 6),
+            ),
+          )
+          .timeout(const Duration(seconds: 6));
       if (!started && mounted && !_finished && _heard.isEmpty) {
         await _tryNextLocaleOrError('voiceMicBusy', 'listen_not_started');
       }
-    } catch (_) {
+    } catch (e) {
+      _setDebug('listen_failed: $e');
       if (mounted && _heard.isEmpty) {
         await _tryNextLocaleOrError('voiceUnavailable', 'listen_failed');
       }
@@ -334,6 +384,16 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       _transitioning = false;
       if (!mounted || _finished) return;
       await _listenAttempt();
+    } else if (mounted && _onDevicePass && !_finished) {
+      // Offline/on-device failed for every locale (voice pack may be
+      // missing): one online pass before the native dialog.
+      _onDevicePass = false;
+      _attempt = 0;
+      _transitioning = false;
+      _setDebug('offline_failed_trying_online');
+      setState(() => _state = _ListenState.starting);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (mounted && !_finished) await _listenAttempt();
     } else if (mounted) {
       _transitioning = false;
       setState(() {
@@ -341,6 +401,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
         _errorKey = key;
         _errorDetail = detail;
       });
+      if (!_nativeTried && !_finished) await _nativeVoice(auto: true);
     }
   }
 
@@ -354,6 +415,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
 
   void _onStatus(String status) {
     if (!mounted || _finished) return;
+    _setDebug('recognizer_status: $status');
     if ((status == 'done' || status == 'notListening') &&
         _state == _ListenState.listening) {
       if (_heard.trim().isNotEmpty) {
@@ -386,6 +448,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       return;
     }
     final msg = error.errorMsg;
+    _setDebug('recognizer_error: $msg');
     if (voiceErrorShouldTryNextLocale(msg)) {
       _tryNextLocaleOrError(voiceErrorTranslationKey(msg), msg);
       return;
@@ -411,6 +474,72 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
     _finished = true;
     _speech.stop();
     Navigator.of(context).pop(_VoiceOutcome(text: text));
+  }
+
+  /// Native Android RecognizerIntent (Google voice dialog) via
+  /// MainActivity. Bypasses the speech plugin, so it still works when
+  /// the plugin hangs or the Bangla pack is missing in-app.
+  Future<void> _nativeVoice({
+    bool auto = false,
+    bool preferOffline = true,
+  }) async {
+    if (_nativeRunning || _finished || !mounted) return;
+    _nativeRunning = true;
+    _nativeTried = true;
+    try {
+      await _speech.cancel();
+    } catch (_) {}
+    final c = Get.find<AppController>();
+    final language = nativeVoiceLanguage(c.voiceLang.value, c.lang.value);
+    _setDebug(
+      'native_voice_${preferOffline ? 'offline' : 'online'}_launching:$language',
+    );
+    setState(() => _state = _ListenState.starting);
+    try {
+      final res = await const MethodChannel('expensex/voice')
+          .invokeMapMethod<String, dynamic>('recognize', {
+            'language': language,
+            'prompt': 'voiceHint'.tr,
+            'preferOffline': preferOffline,
+          });
+      if (!mounted || _finished) return;
+      final text = (res?['text'] as String?)?.trim() ?? '';
+      final status = res?['status'] as String? ?? 'unknown';
+      _setDebug('native_voice_result:$status');
+      if (text.isNotEmpty) {
+        _finish(text);
+        return;
+      }
+      // Offline pack missing/no match: one online native retry.
+      // 'cancelled' means the user closed it - never relaunch then.
+      if (preferOffline &&
+          !_nativeOnlineTried &&
+          (status == 'no_match' ||
+              status == 'unavailable' ||
+              status == 'error')) {
+        _nativeOnlineTried = true;
+        _nativeRunning = false;
+        await _nativeVoice(auto: auto, preferOffline: false);
+        return;
+      }
+      setState(() {
+        _state = _ListenState.error;
+        _errorKey = status == 'unavailable'
+            ? 'voiceUnavailable'
+            : 'voiceNoSpeech';
+        _errorDetail = 'native_$status';
+      });
+    } catch (e) {
+      if (!mounted || _finished) return;
+      _setDebug('native_voice_failed: $e');
+      setState(() {
+        _state = _ListenState.error;
+        _errorKey = 'voiceUnavailable';
+        _errorDetail = 'native_failed';
+      });
+    } finally {
+      _nativeRunning = false;
+    }
   }
 
   Future<void> _openAppSettings() async {
@@ -606,6 +735,26 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
               ),
               const SizedBox(height: 10),
             ],
+            SizedBox(
+              width: double.infinity,
+              child: FilledButton.icon(
+                key: const Key('voiceNativeBtn'),
+                onPressed: _nativeRunning ? null : () => _nativeVoice(),
+                icon: const Icon(Icons.record_voice_over_rounded),
+                label: Text('voiceNative'.tr),
+              ),
+            ),
+            const SizedBox(height: 10),
+            Text(
+              _debug,
+              key: const Key('voiceDebugStatus'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 11,
+                fontFamily: 'monospace',
+                color: scheme.onSurface.withValues(alpha: .45),
+              ),
+            ),
             TextButton(
               key: const Key('voiceCancelBtn'),
               onPressed: () {

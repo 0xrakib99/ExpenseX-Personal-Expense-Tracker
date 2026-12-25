@@ -99,10 +99,15 @@ void main() {
       await tester.pump(const Duration(milliseconds: 600));
       expect(find.byKey(const Key('voiceHeardText')), findsOneWidget);
       expect(find.byKey(const Key('voiceCancelBtn')), findsOneWidget);
+      // v18: tap always shows debug status + native Google voice button.
+      expect(find.byKey(const Key('voiceDebugStatus')), findsOneWidget);
+      expect(find.byKey(const Key('voiceNativeBtn')), findsOneWidget);
       expect(tester.takeException(), isNull);
       await tester.tap(find.byKey(const Key('voiceCancelBtn')));
       await tester.pump(const Duration(milliseconds: 500));
       expect(tester.takeException(), isNull);
+      // Flush the initialize() timeout timer (v18 hang guard).
+      await tester.pump(const Duration(seconds: 5));
     }
   });
 
