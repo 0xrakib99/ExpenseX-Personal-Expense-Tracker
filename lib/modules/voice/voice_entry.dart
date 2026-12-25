@@ -1,0 +1,608 @@
+import 'package:flutter/material.dart';
+import 'package:get/get.dart';
+import 'package:speech_to_text/speech_recognition_error.dart';
+import 'package:speech_to_text/speech_recognition_result.dart';
+import 'package:speech_to_text/speech_to_text.dart';
+import '../../app/controllers/app_controller.dart';
+import '../../app/models/models.dart';
+import '../../app/services/voice_parser.dart';
+import '../../core/theme/app_theme.dart';
+import '../../core/utils/format_utils.dart';
+import '../../core/widgets/common_widgets.dart';
+import '../transactions/transactions_view.dart';
+
+/// Clear pill mic button used on Home and Activity. Sits in the page body,
+/// never overlapping the FAB or the bottom navigation.
+class VoiceMicButton extends StatelessWidget {
+  const VoiceMicButton({super.key, required this.buttonKey, this.dark = false});
+  final Key buttonKey;
+  final bool dark;
+  @override
+  Widget build(BuildContext context) {
+    // Read an observable synchronously so language switches rebuild us.
+    Get.find<AppController>().lang.value;
+    return SizedBox(
+      width: double.infinity,
+      child: FilledButton.icon(
+        key: buttonKey,
+        onPressed: () => startVoiceEntry(context),
+        icon: const Icon(Icons.mic_rounded, size: 22),
+        label: Text(
+          'voiceAdd'.tr,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w800, fontSize: 15),
+        ),
+        style: FilledButton.styleFrom(
+          backgroundColor: AppTheme.lime,
+          foregroundColor: Colors.black,
+          padding: const EdgeInsets.symmetric(vertical: 14, horizontal: 16),
+          shape: const StadiumBorder(),
+        ),
+      ),
+    );
+  }
+}
+
+/// Full flow: listen -> parse -> confirm/edit sheet -> save through the
+/// existing controller path. Never auto-saves.
+Future<void> startVoiceEntry(BuildContext context) async {
+  final result = await showModalBottomSheet<_VoiceOutcome>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => const _VoiceListeningSheet(),
+  );
+  if (result == null || !context.mounted) return;
+  if (result.manual) {
+    await Get.to(() => const TxFormView());
+    return;
+  }
+  final heard = result.text?.trim() ?? '';
+  final parsed = parseVoiceExpense(heard);
+  await showModalBottomSheet<bool>(
+    context: context,
+    isScrollControlled: true,
+    showDragHandle: true,
+    builder: (_) => VoiceConfirmSheet(parsed: parsed),
+  );
+}
+
+class _VoiceOutcome {
+  const _VoiceOutcome({this.text, this.manual = false});
+  final String? text;
+  final bool manual;
+}
+
+enum _ListenState { starting, listening, error }
+
+class _VoiceListeningSheet extends StatefulWidget {
+  const _VoiceListeningSheet();
+  @override
+  State<_VoiceListeningSheet> createState() => _VoiceListeningSheetState();
+}
+
+class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
+  final _speech = SpeechToText();
+  _ListenState _state = _ListenState.starting;
+  String _heard = '';
+  String _errorKey = 'voiceUnavailable';
+  String? _localeId;
+  bool _localeFallback = false;
+  bool _finished = false;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback((_) => _start());
+  }
+
+  @override
+  void dispose() {
+    _speech.cancel();
+    super.dispose();
+  }
+
+  Future<void> _start() async {
+    if (!mounted) return;
+    setState(() {
+      _state = _ListenState.starting;
+      _heard = '';
+      _finished = false;
+    });
+    bool available = false;
+    try {
+      available = await _speech.initialize(
+        onError: _onError,
+        onStatus: _onStatus,
+      );
+    } catch (_) {
+      available = false;
+    }
+    if (!mounted) return;
+    if (!available) {
+      var hasPermission = true;
+      try {
+        hasPermission = await _speech.hasPermission;
+      } catch (_) {}
+      if (!mounted) return;
+      setState(() {
+        _state = _ListenState.error;
+        _errorKey = hasPermission
+            ? 'voiceUnavailable'
+            : 'voicePermissionDenied';
+      });
+      return;
+    }
+    _localeId = await _pickLocale();
+    if (!mounted) return;
+    setState(() => _state = _ListenState.listening);
+    try {
+      await _speech.listen(
+        onResult: _onResult,
+        listenOptions: SpeechListenOptions(
+          partialResults: true,
+          cancelOnError: false,
+          listenMode: ListenMode.confirmation,
+          localeId: _localeId,
+          listenFor: const Duration(seconds: 30),
+          pauseFor: const Duration(seconds: 5),
+        ),
+      );
+    } catch (_) {
+      if (mounted && _heard.isEmpty) {
+        setState(() {
+          _state = _ListenState.error;
+          _errorKey = 'voiceUnavailable';
+        });
+      }
+    }
+  }
+
+  /// bn_BD (then any bn*) when the app language is Bangla, en_US (then any
+  /// en*) for English. Falls back to the device system locale and says so.
+  Future<String?> _pickLocale() async {
+    final lang = Get.find<AppController>().lang.value;
+    try {
+      final locales = await _speech.locales();
+      final ids = locales.map((l) => l.localeId).toList();
+      String? pick(List<String> exact, String prefix) {
+        for (final e in exact) {
+          for (final id in ids) {
+            if (id.toLowerCase().replaceAll('-', '_') == e) return id;
+          }
+        }
+        for (final id in ids) {
+          if (id.toLowerCase().startsWith(prefix)) return id;
+        }
+        return null;
+      }
+
+      final chosen = lang == 'bn'
+          ? pick(['bn_bd', 'bn'], 'bn')
+          : pick(['en_us', 'en'], 'en');
+      if (chosen != null) {
+        _localeFallback = false;
+        return chosen;
+      }
+      _localeFallback = true;
+      final system = await _speech.systemLocale();
+      return system?.localeId;
+    } catch (_) {
+      _localeFallback = true;
+      return null;
+    }
+  }
+
+  void _onResult(SpeechRecognitionResult result) {
+    if (!mounted || _finished) return;
+    setState(() => _heard = result.recognizedWords);
+    if (result.finalResult && result.recognizedWords.trim().isNotEmpty) {
+      _finish(result.recognizedWords);
+    }
+  }
+
+  void _onStatus(String status) {
+    if (!mounted || _finished) return;
+    if ((status == 'done' || status == 'notListening') &&
+        _state == _ListenState.listening) {
+      if (_heard.trim().isNotEmpty) {
+        _finish(_heard);
+      } else if (status == 'done') {
+        setState(() {
+          _state = _ListenState.error;
+          _errorKey = 'voiceNoSpeech';
+        });
+      }
+    }
+  }
+
+  void _onError(SpeechRecognitionError error) {
+    if (!mounted || _finished) return;
+    if (_heard.trim().isNotEmpty) {
+      _finish(_heard);
+      return;
+    }
+    setState(() {
+      _state = _ListenState.error;
+      _errorKey = error.errorMsg.contains('permission')
+          ? 'voicePermissionDenied'
+          : (error.errorMsg.contains('no_match') ||
+                    error.errorMsg.contains('speech_timeout')
+                ? 'voiceNoSpeech'
+                : 'voiceUnavailable');
+    });
+  }
+
+  void _finish(String text) {
+    if (_finished || !mounted) return;
+    _finished = true;
+    _speech.stop();
+    Navigator.of(context).pop(_VoiceOutcome(text: text));
+  }
+
+  Future<void> _stopAndUse() async {
+    await _speech.stop();
+    if (_heard.trim().isNotEmpty) {
+      _finish(_heard);
+    } else if (mounted) {
+      setState(() {
+        _state = _ListenState.error;
+        _errorKey = 'voiceNoSpeech';
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          8,
+          24,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              key: const Key('voiceMicCircle'),
+              width: 76,
+              height: 76,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: _state == _ListenState.error
+                    ? scheme.errorContainer
+                    : AppTheme.lime.withValues(alpha: .25),
+              ),
+              child: Icon(
+                _state == _ListenState.error
+                    ? Icons.mic_off_rounded
+                    : Icons.mic_rounded,
+                size: 38,
+                color: _state == _ListenState.error
+                    ? scheme.onErrorContainer
+                    : scheme.onSurface,
+              ),
+            ),
+            const SizedBox(height: 16),
+            Text(
+              _state == _ListenState.error
+                  ? _errorKey.tr
+                  : (_state == _ListenState.starting
+                        ? 'voiceStarting'.tr
+                        : 'voiceListening'.tr),
+              key: const Key('voiceStatusText'),
+              textAlign: TextAlign.center,
+              style: Theme.of(
+                context,
+              ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
+            ),
+            const SizedBox(height: 8),
+            Text(
+              _heard.isEmpty ? 'voiceHint'.tr : _heard,
+              key: const Key('voiceHeardText'),
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: _heard.isEmpty ? 13.5 : 17,
+                color: scheme.onSurface.withValues(alpha: .65),
+              ),
+            ),
+            if (_localeFallback && _state != _ListenState.error) ...[
+              const SizedBox(height: 8),
+              Text(
+                'voiceLocaleFallback'.tr,
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 12.5,
+                  color: scheme.onSurface.withValues(alpha: .55),
+                ),
+              ),
+            ],
+            const SizedBox(height: 22),
+            if (_state == _ListenState.listening) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('voiceStopBtn'),
+                  onPressed: _stopAndUse,
+                  icon: const Icon(Icons.stop_rounded),
+                  label: Text('voiceStop'.tr),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            if (_state == _ListenState.error) ...[
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton.icon(
+                  key: const Key('voiceRetryBtn'),
+                  onPressed: _start,
+                  icon: const Icon(Icons.refresh_rounded),
+                  label: Text('voiceTryAgain'.tr),
+                ),
+              ),
+              const SizedBox(height: 10),
+              SizedBox(
+                width: double.infinity,
+                child: OutlinedButton.icon(
+                  key: const Key('voiceManualBtn'),
+                  onPressed: () => Navigator.of(
+                    context,
+                  ).pop(const _VoiceOutcome(manual: true)),
+                  icon: const Icon(Icons.edit_rounded),
+                  label: Text('voiceManualAdd'.tr),
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
+            TextButton(
+              key: const Key('voiceCancelBtn'),
+              onPressed: () {
+                _speech.cancel();
+                Navigator.of(context).pop();
+              },
+              child: Text('cancel'.tr),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Confirm / edit sheet shown after recognition. Nothing is saved until the
+/// user taps Save; every field stays editable, including when no amount was
+/// heard (manual fallback with the heard text kept on screen).
+class VoiceConfirmSheet extends StatefulWidget {
+  const VoiceConfirmSheet({super.key, required this.parsed});
+  final VoiceParseResult parsed;
+  @override
+  State<VoiceConfirmSheet> createState() => _VoiceConfirmSheetState();
+}
+
+class _VoiceConfirmSheetState extends State<VoiceConfirmSheet> {
+  final _form = GlobalKey<FormState>();
+  late final _title = TextEditingController(text: widget.parsed.title);
+  late final _amount = TextEditingController(
+    text: widget.parsed.amountMinor == null
+        ? ''
+        : _trimAmount(widget.parsed.amountMinor!),
+  );
+  late TxType _type = widget.parsed.type;
+  late String _category = widget.parsed.categoryId;
+  bool _saving = false;
+
+  static String _trimAmount(int minor) {
+    final v = minor / 100;
+    return v == v.roundToDouble() ? '${v.round()}' : v.toStringAsFixed(2);
+  }
+
+  @override
+  void dispose() {
+    _title.dispose();
+    _amount.dispose();
+    super.dispose();
+  }
+
+  Future<void> _save() async {
+    if (_saving || !_form.currentState!.validate()) return;
+    setState(() => _saving = true);
+    final c = Get.find<AppController>();
+    final now = DateTime.now();
+    await c.saveTx(
+      Tx(
+        id: newId('tx'),
+        type: _type,
+        amountMinor: parseAmountMinor(_amount.text)!,
+        categoryId: _category,
+        title: _title.text.trim(),
+        date: now,
+        updatedAt: now,
+      ),
+    );
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
+    Get.snackbar('ExpenseX', 'saved'.tr);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<AppController>();
+    final scheme = Theme.of(context).colorScheme;
+    return SafeArea(
+      child: Padding(
+        padding: EdgeInsets.fromLTRB(
+          24,
+          8,
+          24,
+          24 + MediaQuery.viewInsetsOf(context).bottom,
+        ),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            maxHeight: MediaQuery.sizeOf(context).height * 0.92,
+          ),
+          child: SingleChildScrollView(
+            child: Form(
+              key: _form,
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Text(
+                    'voiceConfirmTitle'.tr,
+                    key: const Key('voiceConfirmTitle'),
+                    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+                      fontWeight: FontWeight.w900,
+                    ),
+                  ),
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.all(14),
+                    decoration: BoxDecoration(
+                      color: scheme.surfaceContainerHighest.withValues(
+                        alpha: .55,
+                      ),
+                      borderRadius: BorderRadius.circular(16),
+                    ),
+                    child: Row(
+                      children: [
+                        const Icon(Icons.mic_rounded, size: 20),
+                        const SizedBox(width: 10),
+                        Expanded(
+                          child: Text(
+                            widget.parsed.heardText.isEmpty
+                                ? 'voiceNoSpeech'.tr
+                                : widget.parsed.heardText,
+                            key: const Key('voiceConfirmHeard'),
+                            style: const TextStyle(
+                              fontSize: 15.5,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (!widget.parsed.hasAmount) ...[
+                    const SizedBox(height: 10),
+                    Text(
+                      'voiceNoAmount'.tr,
+                      key: const Key('voiceNoAmountHint'),
+                      style: TextStyle(color: scheme.error, fontSize: 13),
+                    ),
+                  ],
+                  const SizedBox(height: 18),
+                  SegmentedButton<TxType>(
+                    key: const Key('voiceTypeToggle'),
+                    segments: [
+                      ButtonSegment(
+                        value: TxType.expense,
+                        label: Text('expense'.tr),
+                        icon: const Icon(Icons.arrow_upward),
+                      ),
+                      ButtonSegment(
+                        value: TxType.income,
+                        label: Text('income'.tr),
+                        icon: const Icon(Icons.arrow_downward),
+                      ),
+                    ],
+                    selected: {_type},
+                    onSelectionChanged: (s) => setState(() => _type = s.first),
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('voiceTitleField'),
+                    controller: _title,
+                    decoration: InputDecoration(
+                      labelText: 'title'.tr,
+                      prefixIcon: const Icon(Icons.title),
+                    ),
+                    validator: (v) => (v == null || v.trim().isEmpty)
+                        ? 'titleRequired'.tr
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  TextFormField(
+                    key: const Key('voiceAmountField'),
+                    controller: _amount,
+                    keyboardType: const TextInputType.numberWithOptions(
+                      decimal: true,
+                    ),
+                    decoration: InputDecoration(
+                      labelText: 'amount'.tr,
+                      prefixIcon: const Icon(Icons.payments_outlined),
+                    ),
+                    validator: (v) => parseAmountMinor(v ?? '') == null
+                        ? 'amountInvalid'.tr
+                        : null,
+                  ),
+                  const SizedBox(height: 16),
+                  Obx(() {
+                    final cats = c.aliveCategories;
+                    final lang = c.lang.value;
+                    if (!cats.any((e) => e.id == _category) &&
+                        cats.isNotEmpty) {
+                      _category = cats.any((e) => e.id == 'other')
+                          ? 'other'
+                          : cats.first.id;
+                    }
+                    return DropdownButtonFormField<String>(
+                      key: const Key('voiceCategoryDropdown'),
+                      initialValue: _category,
+                      decoration: InputDecoration(labelText: 'category'.tr),
+                      items: cats
+                          .map(
+                            (cat) => DropdownMenuItem(
+                              value: cat.id,
+                              child: Row(
+                                children: [
+                                  Icon(
+                                    categoryIcon(cat.iconKey),
+                                    color: Color(cat.colorValue),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  Text(cat.name(lang)),
+                                ],
+                              ),
+                            ),
+                          )
+                          .toList(),
+                      onChanged: (v) => setState(() => _category = v!),
+                    );
+                  }),
+                  const SizedBox(height: 22),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton(
+                          key: const Key('voiceConfirmCancel'),
+                          onPressed: _saving
+                              ? null
+                              : () => Navigator.of(context).pop(false),
+                          child: Text('cancel'.tr),
+                        ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        flex: 2,
+                        child: FilledButton.icon(
+                          key: const Key('voiceConfirmSave'),
+                          onPressed: _saving ? null : _save,
+                          icon: const Icon(Icons.check_rounded),
+                          label: Text('save'.tr),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
