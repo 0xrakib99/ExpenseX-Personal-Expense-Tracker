@@ -22,15 +22,12 @@ class _SplashViewState extends State<SplashView> {
       Get.offAll(()=>const MainView());
     }
   }
+  // Rakib's logo (already carries the ExpenseX name, so no duplicate
+  // title text under it).
   @override Widget build(BuildContext context)=>Scaffold(
     body:Center(child:Column(mainAxisSize:MainAxisSize.min,children:[
-      Container(width:110,height:110,
-        decoration:BoxDecoration(borderRadius:BorderRadius.circular(28),
-          gradient:const LinearGradient(colors:[Color(0xFF7C3AED),Color(0xFF4C1D95)])),
-        child:const Icon(Icons.account_balance_wallet_rounded,
-          size:56,color:Color(0xFFD4F542))),
-      const SizedBox(height:20),
-      const Text('ExpenseX',style:TextStyle(fontSize:32,fontWeight:FontWeight.bold)),
-      const SizedBox(height:24),const CircularProgressIndicator(),
+      Image.asset('assets/icon/expensex_logo.png',
+        key:const Key('splashLogo'),width:180,height:180),
+      const SizedBox(height:28),const CircularProgressIndicator(),
     ])));
 }

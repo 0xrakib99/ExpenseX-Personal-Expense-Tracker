@@ -38,21 +38,28 @@ class _BudgetViewState extends State<BudgetView> {
         child: Obx(() {
           final cats = c.aliveCategories;
           final cur = c.currency.value;
+          final hidden = c.hideBalance.value;
           final lang = c.lang.value;
           final _ = c.budgets.length; // observe budgets
           final overall = c.budgetFor(null);
           return ListView(
             padding: const EdgeInsets.fromLTRB(16, 16, 16, 96),
             children: [
-              Text(
-                'yourBudget'.tr.toUpperCase(),
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(
-                    fontSize: 30,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: .5),
-              ),
+              Row(children: [
+                Expanded(
+                  child: Text(
+                    'yourBudget'.tr.toUpperCase(),
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                        fontSize: 30,
+                        fontWeight: FontWeight.w900,
+                        letterSpacing: .5),
+                  ),
+                ),
+                const HideBalanceEye(
+                    buttonKey: Key('budgetHideBalanceToggle')),
+              ]),
               const SizedBox(height: 14),
               _toggle(context),
               if (_yearly) ...[
@@ -69,7 +76,7 @@ class _BudgetViewState extends State<BudgetView> {
               if (overall == null)
                 _noBudgetCard(context, c)
               else
-                _gradientCard(context, c, cur),
+                _gradientCard(context, c, cur, hidden),
               const SizedBox(height: 22),
               Text('categoryBudgets'.tr,
                   maxLines: 1,
@@ -79,7 +86,8 @@ class _BudgetViewState extends State<BudgetView> {
                       .titleMedium
                       ?.copyWith(fontWeight: FontWeight.w800)),
               const SizedBox(height: 10),
-              for (final cat in cats) _categoryRow(context, c, cat, cur, lang),
+              for (final cat in cats)
+                _categoryRow(context, c, cat, cur, lang, hidden),
               const SizedBox(height: 8),
               OutlinedButton.icon(
                 icon: const Icon(Icons.notifications_outlined),
@@ -164,7 +172,8 @@ class _BudgetViewState extends State<BudgetView> {
     );
   }
 
-  Widget _gradientCard(BuildContext context, AppController c, String cur) {
+  Widget _gradientCard(
+      BuildContext context, AppController c, String cur, bool hidden) {
     final budget = _budgetAmount(c, null);
     final spent = _spent(c, null);
     final left = budget - spent;
@@ -241,10 +250,14 @@ class _BudgetViewState extends State<BudgetView> {
         ),
         const SizedBox(height: 16),
         Row(children: [
-          Expanded(child: _amount('spent'.tr, money(spent, cur))),
-          Expanded(child: _amount('budget'.tr, money(budget, cur))),
           Expanded(
-              child: _amount('left'.tr, money(left, cur),
+              child: _amount(
+                  'spent'.tr, moneyOrMasked(spent, cur, hidden))),
+          Expanded(
+              child: _amount(
+                  'budget'.tr, moneyOrMasked(budget, cur, hidden))),
+          Expanded(
+              child: _amount('left'.tr, moneyOrMasked(left, cur, hidden),
                   color: left < 0 ? AppTheme.expenseDark : Colors.white)),
         ]),
       ]),
@@ -283,7 +296,7 @@ class _BudgetViewState extends State<BudgetView> {
       ]);
 
   Widget _categoryRow(BuildContext context, AppController c, Category cat,
-      String cur, String lang) {
+      String cur, String lang, bool hidden) {
     final scheme = Theme.of(context).colorScheme;
     final monthly = c.budgetFor(cat.id);
     final budget = _budgetAmount(c, cat.id);
@@ -322,7 +335,8 @@ class _BudgetViewState extends State<BudgetView> {
                   Text(
                     monthly == null
                         ? 'noBudget'.tr
-                        : '${money(spent, cur)} / ${money(budget, cur)}',
+                        : '${moneyOrMasked(spent, cur, hidden)} / '
+                            '${moneyOrMasked(budget, cur, hidden)}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(
@@ -379,14 +393,16 @@ class _BudgetViewState extends State<BudgetView> {
               const SizedBox(height: 6),
               Row(children: [
                 Expanded(
-                  child: Text('${'spent'.tr}: ${money(spent, cur)}',
+                  child: Text(
+                      '${'spent'.tr}: ${moneyOrMasked(spent, cur, hidden)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontSize: 12)),
                 ),
                 const SizedBox(width: 8),
                 Flexible(
-                  child: Text('${'left'.tr}: ${money(left, cur)}',
+                  child: Text(
+                      '${'left'.tr}: ${moneyOrMasked(left, cur, hidden)}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       textAlign: TextAlign.end,

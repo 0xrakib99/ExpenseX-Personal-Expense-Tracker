@@ -35,6 +35,7 @@ void main() {
         ));
         await tester.pump();
         expect(find.byType(SplashView), findsOneWidget);
+        expect(find.byKey(const Key('splashLogo')), findsOneWidget);
         await tester.pump(const Duration(milliseconds: 1300));
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(SplashView), findsNothing);

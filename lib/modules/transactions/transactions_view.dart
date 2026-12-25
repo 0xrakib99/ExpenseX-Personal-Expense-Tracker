@@ -91,6 +91,7 @@ class _TransactionsViewState extends State<TransactionsView> {
             child: Obx(() {
               c.lang.value;
               c.currency.value;
+              final hidden = c.hideBalance.value;
               final now = DateTime.now();
               final month = c.monthTotals;
               final prev = FinanceService.prevMonthTotals(c.txs, now);
@@ -135,6 +136,11 @@ class _TransactionsViewState extends State<TransactionsView> {
                           ),
                         ),
                       ),
+                      const HideBalanceEye(
+                        buttonKey: Key('activityHideBalanceToggle'),
+                        color: Colors.white70,
+                      ),
+                      const SizedBox(width: 8),
                       _iconBtn(
                         Icons.search_rounded,
                         'search'.tr,
@@ -249,7 +255,11 @@ class _TransactionsViewState extends State<TransactionsView> {
                       _summaryCard(
                         key: const Key('activityIncomeCard'),
                         label: 'income'.tr.toUpperCase(),
-                        amount: money(month.income, c.currency.value),
+                        amount: moneyOrMasked(
+                          month.income,
+                          c.currency.value,
+                          hidden,
+                        ),
                         amountColor: AppTheme.lime,
                         pct: FinanceService.percentChange(
                           month.income,
@@ -265,7 +275,11 @@ class _TransactionsViewState extends State<TransactionsView> {
                       _summaryCard(
                         key: const Key('activityExpenseCard'),
                         label: 'expenses'.tr.toUpperCase(),
-                        amount: money(month.expense, c.currency.value),
+                        amount: moneyOrMasked(
+                          month.expense,
+                          c.currency.value,
+                          hidden,
+                        ),
                         amountColor: const Color(0xFFFF6B5E),
                         pct: FinanceService.percentChange(
                           month.expense,
@@ -670,8 +684,14 @@ class TxDetailsView extends StatelessWidget {
   Widget build(BuildContext context) {
     final c = Get.find<AppController>();
     return Scaffold(
-      appBar: AppBar(title: Text('details'.tr)),
+      appBar: AppBar(
+        title: Text('details'.tr),
+        actions: const [
+          HideBalanceEye(buttonKey: Key('detailsHideBalanceToggle')),
+        ],
+      ),
       body: Obx(() {
+        final hidden = c.hideBalance.value;
         final current = c.txs.firstWhere(
           (e) => e.id == tx.id,
           orElse: () => tx,
@@ -701,7 +721,12 @@ class TxDetailsView extends StatelessWidget {
               ).textTheme.headlineSmall?.copyWith(fontWeight: FontWeight.bold),
             ),
             Text(
-              '${income ? '+' : '-'}${money(current.amountMinor, c.currency.value)}',
+              signedMoneyOrMasked(
+                current.amountMinor,
+                c.currency.value,
+                hidden,
+                income: income,
+              ),
               textAlign: TextAlign.center,
               style: TextStyle(
                 fontSize: 28,
@@ -724,7 +749,11 @@ class TxDetailsView extends StatelessWidget {
                   ListTile(
                     title: Text(income ? 'income'.tr : 'expense'.tr),
                     trailing: Text(
-                      money(current.amountMinor, c.currency.value),
+                      moneyOrMasked(
+                        current.amountMinor,
+                        c.currency.value,
+                        hidden,
+                      ),
                     ),
                   ),
                   if (current.note.isNotEmpty)

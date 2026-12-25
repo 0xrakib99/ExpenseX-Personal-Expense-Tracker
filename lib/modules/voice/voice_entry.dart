@@ -255,6 +255,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
 
   @override
   Widget build(BuildContext context) {
+    final c = Get.find<AppController>();
     final scheme = Theme.of(context).colorScheme;
     return SafeArea(
       child: Padding(
@@ -301,13 +302,17 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            Text(
-              _heard.isEmpty ? 'voiceHint'.tr : _heard,
-              key: const Key('voiceHeardText'),
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: _heard.isEmpty ? 13.5 : 17,
-                color: scheme.onSurface.withValues(alpha: .65),
+            Obx(
+              () => Text(
+                _heard.isEmpty
+                    ? 'voiceHint'.tr
+                    : maskDigitsInText(_heard, c.hideBalance.value),
+                key: const Key('voiceHeardText'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: _heard.isEmpty ? 13.5 : 17,
+                  color: scheme.onSurface.withValues(alpha: .65),
+                ),
               ),
             ),
             if (_localeFallback && _state != _ListenState.error) ...[
@@ -472,14 +477,19 @@ class _VoiceConfirmSheetState extends State<VoiceConfirmSheet> {
                         const Icon(Icons.mic_rounded, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Text(
-                            widget.parsed.heardText.isEmpty
-                                ? 'voiceNoSpeech'.tr
-                                : widget.parsed.heardText,
-                            key: const Key('voiceConfirmHeard'),
-                            style: const TextStyle(
-                              fontSize: 15.5,
-                              fontWeight: FontWeight.w600,
+                          child: Obx(
+                            () => Text(
+                              widget.parsed.heardText.isEmpty
+                                  ? 'voiceNoSpeech'.tr
+                                  : maskDigitsInText(
+                                      widget.parsed.heardText,
+                                      c.hideBalance.value,
+                                    ),
+                              key: const Key('voiceConfirmHeard'),
+                              style: const TextStyle(
+                                fontSize: 15.5,
+                                fontWeight: FontWeight.w600,
+                              ),
                             ),
                           ),
                         ),

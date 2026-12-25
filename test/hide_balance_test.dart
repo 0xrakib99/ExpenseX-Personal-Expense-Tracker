@@ -4,7 +4,11 @@ import 'package:expensex/app/services/translations.dart';
 import 'package:expensex/core/theme/app_theme.dart';
 import 'package:expensex/core/utils/format_utils.dart';
 import 'package:expensex/data/repositories/repositories.dart';
+import 'dart:io';
+
 import 'package:expensex/modules/analytics/analytics_view.dart';
+import 'package:expensex/modules/budget/budget_view.dart';
+import 'package:expensex/modules/transactions/transactions_view.dart';
 import 'package:expensex/modules/dashboard/dashboard_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -98,8 +102,10 @@ void main() {
     await tester.pump(const Duration(milliseconds: 300));
     expect(c.hideBalance.value, isTrue);
     expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
-    // Balance + income + expenses + saved are all masked.
-    expect(find.text('••••'), findsNWidgets(4));
+    // Balance + income + expenses + saved + 2 recent rows are all masked.
+    expect(find.text('••••'), findsNWidgets(6));
+    expect(find.text('+৳5,000'), findsNothing);
+    expect(find.text('-৳1,200'), findsNothing);
     expect(find.text('৳3,800'), findsNothing);
     expect(find.text('৳5,000'), findsNothing);
     expect(find.text('৳1,200'), findsNothing);
@@ -140,7 +146,128 @@ void main() {
     expect(keys['bn_BD']!['showBalance'], 'ব্যালান্স দেখান');
     expect(keys['en_US']!['hideBalance'], 'Hide balance');
     expect(keys['en_US']!['showBalance'], 'Show balance');
-    expect(keys['bn_BD']!['version'], contains('1.0.0+12'));
-    expect(keys['en_US']!['version'], contains('1.0.0+12'));
+    expect(keys['bn_BD']!['version'], contains('1.0.0+13'));
+    expect(keys['en_US']!['version'], contains('1.0.0+13'));
+  });
+  test('signedMoneyOrMasked and maskDigitsInText', () {
+    expect(signedMoneyOrMasked(500000, 'BDT', false, income: true), '+৳5,000');
+    expect(signedMoneyOrMasked(120000, 'BDT', false, income: false), '-৳1,200');
+    expect(signedMoneyOrMasked(500000, 'BDT', true, income: true), '••••');
+    expect(signedMoneyOrMasked(120000, 'BDT', true, income: false), '••••');
+    expect(maskDigitsInText('bazar 500 taka', true), 'bazar •••• taka');
+    expect(maskDigitsInText('বাজার ৫০০ টাকা', true), 'বাজার •••• টাকা');
+    expect(maskDigitsInText('bazar 500 taka', false), 'bazar 500 taka');
+  });
+
+  testWidgets('activity cards and rows follow hide, eye unhides there', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final (c, _) = await setup();
+    await c.setHideBalance(true);
+    await tester.pumpWidget(app(const TransactionsView()));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('activityHideBalanceToggle')), findsOneWidget);
+    expect(find.byIcon(Icons.visibility_off_rounded), findsOneWidget);
+    // Income card + expense card + 2 transaction rows.
+    expect(find.text('••••'), findsNWidgets(4));
+    expect(find.textContaining('5,000'), findsNothing);
+    expect(find.textContaining('1,200'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('activityHideBalanceToggle')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(c.hideBalance.value, isFalse);
+    expect(find.text('••••'), findsNothing);
+    expect(find.text('৳5,000'), findsOneWidget);
+    expect(find.text('+৳5,000'), findsOneWidget);
+    expect(find.text('-৳1,200'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('budget card and category rows follow hide, % stays', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 1500);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final (c, _) = await setup();
+    await c.setBudget(null, 1000000); // ৳10,000 overall, spent ৳1,200 = 12%
+    await c.setBudget('food', 200000); // ৳2,000, spent ৳1,200 = 60%
+    await c.setHideBalance(true);
+    await tester.pumpWidget(app(const BudgetView()));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('budgetHideBalanceToggle')), findsOneWidget);
+    expect(find.text('••••'), findsWidgets);
+    expect(find.textContaining('10,000'), findsNothing);
+    expect(find.textContaining('2,000'), findsNothing);
+    expect(find.textContaining('1,200'), findsNothing);
+    expect(find.text('12%'), findsOneWidget); // percent may stay
+
+    await tester.tap(find.byKey(const Key('budgetHideBalanceToggle')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(c.hideBalance.value, isFalse);
+    expect(find.textContaining('10,000'), findsWidgets);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('transaction details follow hide, eye unhides there', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.reset);
+    final (c, _) = await setup();
+    await c.setHideBalance(true);
+    final expense = c.txs.firstWhere((t) => t.id == 'e1');
+    await tester.pumpWidget(app(TxDetailsView(tx: expense)));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(find.byKey(const Key('detailsHideBalanceToggle')), findsOneWidget);
+    expect(find.text('••••'), findsNWidgets(2)); // headline + row
+    expect(find.textContaining('1,200'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('detailsHideBalanceToggle')));
+    await tester.pump(const Duration(milliseconds: 300));
+    expect(c.hideBalance.value, isFalse);
+    expect(find.text('-৳1,200'), findsOneWidget);
+    expect(find.text('৳1,200'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  test('source guard: no raw money() in read-only UI surfaces', () {
+    // Every read-only amount must go through moneyOrMasked /
+    // signedMoneyOrMasked / maskDigitsInText. Analytics keeps money()
+    // only inside hidden-guarded branches (widget test above covers it);
+    // export/backup keep real amounts on purpose (user-initiated).
+    const guarded = [
+      'lib/core/widgets/common_widgets.dart',
+      'lib/modules/dashboard/dashboard_view.dart',
+      'lib/modules/transactions/transactions_view.dart',
+      'lib/modules/budget/budget_view.dart',
+      'lib/modules/categories/categories_view.dart',
+      'lib/modules/settings/settings_view.dart',
+      'lib/modules/voice/voice_entry.dart',
+    ];
+    for (final path in guarded) {
+      final src = File(path).readAsStringSync();
+      expect(
+        src.contains('money('),
+        isFalse,
+        reason: '$path must mask via moneyOrMasked, not raw money()',
+      );
+    }
+    final analytics = File(
+      'lib/modules/analytics/analytics_view.dart',
+    ).readAsStringSync();
+    expect(analytics.contains('moneyOrMasked'), isTrue);
+    final export = File(
+      'lib/app/services/export_service.dart',
+    ).readAsStringSync();
+    expect(
+      export.contains('toStringAsFixed'),
+      isTrue,
+      reason: 'user-initiated export keeps real amounts',
+    );
   });
 }

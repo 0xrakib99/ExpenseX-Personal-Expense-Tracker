@@ -5,6 +5,16 @@ import '../constants/app_constants.dart';
 const maskedAmount='••••';
 String moneyOrMasked(int minor,String currency,bool hidden)=>
   hidden?maskedAmount:money(minor,currency);
+/// Signed row amount (+income / -expense), fully masked when hidden
+/// (no sign either, so nothing about the amount leaks).
+String signedMoneyOrMasked(int minor,String currency,bool hidden,
+    {required bool income})=>
+  hidden?maskedAmount:'${income?'+':'-'}${money(minor,currency)}';
+/// Mask digit groups inside read-only free text (e.g. voice heard-text)
+/// when hidden. Editable input fields are never passed through this.
+String maskDigitsInText(String text,bool hidden)=>hidden
+  ?text.replaceAll(RegExp(r'[0-9০-৯]+(?:[.,][0-9০-৯]+)?'),maskedAmount)
+  :text;
 String money(int minor,String currency){
   final sym=AppConstants.currencies[currency]??currency;
   final v=minor/100;

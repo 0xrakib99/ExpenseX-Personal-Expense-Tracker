@@ -55,6 +55,32 @@ const categoryColors = [
   0xFFAB47BC,
 ];
 
+/// Eye toggle for the global hide-amounts choice (AppController
+/// .hideBalance, persisted). Same choice on every screen: tapping it
+/// anywhere masks/unmasks every read-only amount in the app at once.
+class HideBalanceEye extends StatelessWidget {
+  const HideBalanceEye({super.key, required this.buttonKey, this.color});
+  final Key buttonKey;
+  final Color? color;
+  @override
+  Widget build(BuildContext context) {
+    final c = Get.find<AppController>();
+    return Obx(
+      () => IconButton(
+        key: buttonKey,
+        tooltip: (c.hideBalance.value ? 'showBalance' : 'hideBalance').tr,
+        onPressed: c.toggleHideBalance,
+        icon: Icon(
+          c.hideBalance.value
+              ? Icons.visibility_off_rounded
+              : Icons.visibility_rounded,
+          color: color,
+        ),
+      ),
+    );
+  }
+}
+
 /// Lime circular + button (screenshot style).
 class LimeFab extends StatelessWidget {
   const LimeFab({super.key, required this.onPressed, this.tooltip});
@@ -362,10 +388,16 @@ class TxTile extends StatelessWidget {
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.end,
                   children: [
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        '${income ? '+' : '-'}${money(tx.amountMinor, c.currency.value)}',
+                    Obx(
+                      () => FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          signedMoneyOrMasked(
+                            tx.amountMinor,
+                            c.currency.value,
+                            c.hideBalance.value,
+                            income: income,
+                          ),
                         maxLines: 1,
                         style: TextStyle(
                           fontWeight: FontWeight.w800,
@@ -377,6 +409,7 @@ class TxTile extends StatelessWidget {
                               : (income
                                     ? AppTheme.incomeColor(context)
                                     : AppTheme.expenseColor(context)),
+                          ),
                         ),
                       ),
                     ),
