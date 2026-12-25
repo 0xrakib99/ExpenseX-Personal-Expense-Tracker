@@ -16,7 +16,7 @@ class AppController extends GetxController {
   final txs=<Tx>[].obs; final categories=<Category>[].obs;
   final budgets=<Budget>[].obs;
   final lang='bn'.obs; final dark=false.obs; final currency='BDT'.obs;
-  final profileName=''.obs; final onboarded=false.obs;
+  final profileName=''.obs;
   final lockEnabled=false.obs; final biometricEnabled=false.obs;
   final ready=false.obs;
   final _secure=const FlutterSecureStorage();
@@ -47,7 +47,6 @@ class AppController extends GetxController {
     dark.value=s['dark'] as bool? ?? false;
     currency.value=s['currency'] as String? ?? 'BDT';
     profileName.value=s['profileName'] as String? ?? '';
-    onboarded.value=s['onboarded'] as bool? ?? false;
     lockEnabled.value=s['lockEnabled'] as bool? ?? false;
     biometricEnabled.value=s['biometricEnabled'] as bool? ?? false;
     ready.value=true;
@@ -60,7 +59,7 @@ class AppController extends GetxController {
   }
   Future<void> _saveSettings()=>store.saveSettings({
     'lang':lang.value,'dark':dark.value,'currency':currency.value,
-    'profileName':profileName.value,'onboarded':onboarded.value,
+    'profileName':profileName.value,
     'lockEnabled':lockEnabled.value,'biometricEnabled':biometricEnabled.value});
   Future<void> setLang(String v) async { lang.value=v; await _saveSettings();
     Get.updateLocale(v=='bn'?const Locale('bn','BD'):const Locale('en','US')); }
@@ -68,11 +67,6 @@ class AppController extends GetxController {
     Get.changeThemeMode(v?ThemeMode.dark:ThemeMode.light); }
   Future<void> setCurrency(String v) async { currency.value=v; await _saveSettings(); }
   Future<void> setProfileName(String v) async { profileName.value=v.trim(); await _saveSettings(); }
-  Future<void> completeOnboarding(String name) async {
-    onboarded.value=true; if(name.trim().isNotEmpty) profileName.value=name.trim();
-    await _saveSettings();
-  }
-
   Future<void> saveTx(Tx t) async {
     await store.saveTx(t);
     final i=txs.indexWhere((e)=>e.id==t.id);
