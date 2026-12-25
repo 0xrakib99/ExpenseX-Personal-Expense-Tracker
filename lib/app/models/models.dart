@@ -67,7 +67,8 @@ class Budget {
 }
 
 String monthKeyOf(DateTime d)=>'${d.year.toString().padLeft(4,'0')}-${d.month.toString().padLeft(2,'0')}';
-String newId(String prefix)=>'$prefix-${DateTime.now().microsecondsSinceEpoch}-${DateTime.now().hashCode.abs()}';
+int _idCounter=0;
+String newId(String prefix)=>'$prefix-${DateTime.now().microsecondsSinceEpoch}-${_idCounter++}';
 
 List<Category> defaultCategories(){
   final t=DateTime.fromMillisecondsSinceEpoch(0);

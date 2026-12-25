@@ -10,7 +10,7 @@ import '../../core/utils/format_utils.dart';
 import '../../core/widgets/common_widgets.dart';
 import '../budget/budget_view.dart';
 import '../categories/categories_view.dart';
-import '../reports/reports_view.dart';
+import '../analytics/analytics_view.dart';
 import '../settings/settings_view.dart';
 import '../transactions/transactions_view.dart';
 
@@ -112,8 +112,8 @@ class _DashboardViewState extends State<DashboardView> {
           ),
           IconButton(
             icon: const Icon(Icons.bar_chart_outlined),
-            tooltip: 'reports'.tr,
-            onPressed: () => Get.to(() => const ReportsView()),
+            tooltip: 'analytics'.tr,
+            onPressed: () => Get.to(() => const AnalyticsView()),
           ),
           IconButton(
             icon: const Icon(Icons.settings_outlined),

@@ -5,7 +5,7 @@ import 'package:expensex/core/theme/app_theme.dart';
 import 'package:expensex/data/repositories/repositories.dart';
 import 'package:expensex/modules/budget/budget_view.dart';
 import 'package:expensex/modules/dashboard/dashboard_view.dart';
-import 'package:expensex/modules/reports/reports_view.dart';
+import 'package:expensex/modules/analytics/analytics_view.dart';
 import 'package:expensex/modules/settings/settings_view.dart';
 import 'package:expensex/modules/transactions/transactions_view.dart';
 import 'package:flutter/material.dart';
@@ -46,7 +46,7 @@ void main(){
       addTearDown(tester.view.reset);
       await setup(locale);
       for(final screen in [const DashboardView(),const TransactionsView(),
-          const BudgetView(),const ReportsView(),const SettingsView()]){
+          const BudgetView(),const AnalyticsView(),const SettingsView()]){
         await tester.pumpWidget(app(screen,locale));
         await tester.pump(const Duration(milliseconds:300));
         expect(tester.takeException(),isNull,
