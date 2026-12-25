@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:get/get.dart';
 import 'package:speech_to_text/speech_recognition_error.dart';
 import 'package:speech_to_text/speech_recognition_result.dart';
@@ -166,6 +167,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
   int _attempt = 0;
   bool _autoRetried = false;
   bool _finished = false;
+  bool _transitioning = false;
   double _soundLevel = 0;
   DateTime? _listenStartedAt;
 
@@ -207,6 +209,10 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       available = await _speech.initialize(
         onError: _onError,
         onStatus: _onStatus,
+        // No Bluetooth headset support: without this the plugin also
+        // requests BLUETOOTH_CONNECT, which is not in the manifest.
+        options: [SpeechToText.androidNoBluetooth],
+        finalTimeout: const Duration(seconds: 3),
       );
     } catch (_) {
       available = false;
@@ -237,13 +243,19 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
   Future<List<String?>> _loadCandidates() async {
     final lang = Get.find<AppController>().lang.value;
     List<String> ids = const [];
-    String? systemId;
+    // Do NOT await locales() without a timeout: on Android 13+ the
+    // plugin's locales() can never answer (on-device check with no
+    // result callback), which left the sheet stuck on "starting"
+    // and the mic never listened. Time out fast and fall back to
+    // asking the recognizer for bn_BD / en_US directly.
     try {
-      ids = (await _speech.locales()).map((l) => l.localeId).toList();
+      ids = (await _speech.locales().timeout(
+        const Duration(milliseconds: 700),
+      )).map((l) => l.localeId).toList();
     } catch (_) {}
-    try {
-      systemId = (await _speech.systemLocale())?.localeId;
-    } catch (_) {}
+    final systemId = WidgetsBinding.instance.platformDispatcher.locale
+        .toLanguageTag()
+        .replaceAll('-', '_');
     return voiceLocaleCandidates(
       lang: lang,
       availableIds: ids,
@@ -259,7 +271,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
     });
     _listenStartedAt = DateTime.now();
     try {
-      await _speech.listen(
+      final started = await _speech.listen(
         onResult: _onResult,
         onSoundLevelChange: (level) {
           if (!mounted || _state != _ListenState.listening) return;
@@ -270,13 +282,16 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
         },
         listenOptions: SpeechListenOptions(
           partialResults: true,
-          cancelOnError: true,
+          cancelOnError: false,
           listenMode: ListenMode.dictation,
           localeId: _candidates[_attempt],
           listenFor: const Duration(seconds: 30),
           pauseFor: const Duration(seconds: 6),
         ),
       );
+      if (!started && mounted && !_finished && _heard.isEmpty) {
+        await _tryNextLocaleOrError('voiceMicBusy', 'listen_not_started');
+      }
     } catch (_) {
       if (mounted && _heard.isEmpty) {
         await _tryNextLocaleOrError('voiceUnavailable', 'listen_failed');
@@ -287,14 +302,25 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
   /// Move to the next locale candidate, or show the error when no
   /// candidate is left.
   Future<void> _tryNextLocaleOrError(String key, String detail) async {
+    // onError and onStatus(done) can both fire for one failure; only
+    // the first may move to the next locale.
+    if (_transitioning || _finished) return;
+    _transitioning = true;
+    // cancelOnError is false, so clear the recognizer ourselves
+    // before the next attempt or it stays "busy".
+    try {
+      await _speech.cancel();
+    } catch (_) {}
     if (_attempt + 1 < _candidates.length) {
       _attempt++;
       if (!mounted) return;
       setState(() => _state = _ListenState.starting);
       await Future<void>.delayed(const Duration(milliseconds: 300));
+      _transitioning = false;
       if (!mounted || _finished) return;
       await _listenAttempt();
     } else if (mounted) {
+      _transitioning = false;
       setState(() {
         _state = _ListenState.error;
         _errorKey = key;
@@ -357,6 +383,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       });
       return;
     }
+    _speech.cancel();
     setState(() {
       _state = _ListenState.error;
       _errorKey = voiceErrorTranslationKey(msg);
@@ -369,6 +396,14 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
     _finished = true;
     _speech.stop();
     Navigator.of(context).pop(_VoiceOutcome(text: text));
+  }
+
+  Future<void> _openAppSettings() async {
+    try {
+      await const MethodChannel(
+        'expensex/settings',
+      ).invokeMethod<void>('openAppSettings');
+    } catch (_) {}
   }
 
   Future<void> _stopAndUse() async {
@@ -503,6 +538,18 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
               const SizedBox(height: 10),
             ],
             if (_state == _ListenState.error) ...[
+              if (_errorKey == 'voicePermissionDenied') ...[
+                SizedBox(
+                  width: double.infinity,
+                  child: FilledButton.icon(
+                    key: const Key('voiceOpenSettingsBtn'),
+                    onPressed: _openAppSettings,
+                    icon: const Icon(Icons.settings_rounded),
+                    label: Text('voiceOpenSettings'.tr),
+                  ),
+                ),
+                const SizedBox(height: 10),
+              ],
               SizedBox(
                 width: double.infinity,
                 child: FilledButton.icon(

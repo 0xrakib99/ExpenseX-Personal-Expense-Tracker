@@ -1,3 +1,4 @@
+import 'dart:io';
 import 'package:expensex/app/controllers/app_controller.dart';
 import 'package:expensex/app/models/models.dart';
 import 'package:expensex/app/services/translations.dart';
@@ -101,15 +102,15 @@ void main() {
     }
 
     Widget app(Widget home, String lang) => GetMaterialApp(
-          translations: AppTranslations(),
-          locale: lang == 'bn'
-              ? const Locale('bn', 'BD')
-              : const Locale('en', 'US'),
-          fallbackLocale: const Locale('bn', 'BD'),
-          theme: AppTheme.light(),
-          darkTheme: AppTheme.dark(),
-          home: home,
-        );
+      translations: AppTranslations(),
+      locale: lang == 'bn'
+          ? const Locale('bn', 'BD')
+          : const Locale('en', 'US'),
+      fallbackLocale: const Locale('bn', 'BD'),
+      theme: AppTheme.light(),
+      darkTheme: AppTheme.dark(),
+      home: home,
+    );
 
     for (final lang in ['bn', 'en']) {
       testWidgets('mic button on Home and Activity ($lang)', (tester) async {
@@ -131,36 +132,42 @@ void main() {
     }
 
     Future<void> presentConfirm(
-        WidgetTester tester, VoiceParseResult parsed, String lang) async {
+      WidgetTester tester,
+      VoiceParseResult parsed,
+      String lang,
+    ) async {
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.reset);
-      await tester.pumpWidget(app(
-        Scaffold(
-          body: Builder(
-            builder: (context) => Center(
-              child: FilledButton(
-                key: const Key('openConfirm'),
-                onPressed: () => showModalBottomSheet<bool>(
-                  context: context,
-                  isScrollControlled: true,
-                  showDragHandle: true,
-                  builder: (_) => VoiceConfirmSheet(parsed: parsed),
+      await tester.pumpWidget(
+        app(
+          Scaffold(
+            body: Builder(
+              builder: (context) => Center(
+                child: FilledButton(
+                  key: const Key('openConfirm'),
+                  onPressed: () => showModalBottomSheet<bool>(
+                    context: context,
+                    isScrollControlled: true,
+                    showDragHandle: true,
+                    builder: (_) => VoiceConfirmSheet(parsed: parsed),
+                  ),
+                  child: const Text('open'),
                 ),
-                child: const Text('open'),
               ),
             ),
           ),
+          lang,
         ),
-        lang,
-      ));
+      );
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const Key('openConfirm')));
       await tester.pump(const Duration(milliseconds: 500));
     }
 
-    testWidgets('confirm sheet saves through controller, totals update',
-        (tester) async {
+    testWidgets('confirm sheet saves through controller, totals update', (
+      tester,
+    ) async {
       final c = await setup('bn');
       final parsed = parseVoiceExpense('আলু ৫০ টাকা');
       await presentConfirm(tester, parsed, 'bn');
@@ -182,8 +189,9 @@ void main() {
       }
     });
 
-    testWidgets('confirm sheet blocks save without amount, then manual save',
-        (tester) async {
+    testWidgets('confirm sheet blocks save without amount, then manual save', (
+      tester,
+    ) async {
       final c = await setup('en');
       final parsed = parseVoiceExpense('potato');
       await presentConfirm(tester, parsed, 'en');
@@ -194,8 +202,7 @@ void main() {
       await tester.pump(const Duration(milliseconds: 300));
       expect(c.aliveTxs, isEmpty, reason: 'no auto/invalid save');
       await tester.ensureVisible(find.byKey(const Key('voiceAmountField')));
-      await tester.enterText(
-          find.byKey(const Key('voiceAmountField')), '75');
+      await tester.enterText(find.byKey(const Key('voiceAmountField')), '75');
       await tester.ensureVisible(find.byKey(const Key('voiceConfirmSave')));
       await tester.pump(const Duration(milliseconds: 300));
       await tester.tap(find.byKey(const Key('voiceConfirmSave')));
@@ -205,6 +212,36 @@ void main() {
       for (var i = 0; i < 10; i++) {
         await tester.pump(const Duration(milliseconds: 500));
       }
+    });
+  });
+
+  group('voice recognizer guards (v16 deep fix)', () {
+    final src = File('lib/modules/voice/voice_entry.dart').readAsStringSync();
+    final manifest = File(
+      'android/app/src/main/AndroidManifest.xml',
+    ).readAsStringSync();
+    test('manifest has RECORD_AUDIO and RecognitionService query', () {
+      expect(manifest, contains('android.permission.RECORD_AUDIO'));
+      expect(manifest, contains('android.speech.RecognitionService'));
+    });
+    test('locales() is time-boxed so the mic cannot hang on starting', () {
+      expect(src, contains('.locales().timeout('));
+      expect(src, isNot(contains('systemLocale()')));
+    });
+    test('no bluetooth permission request, cancelOnError false', () {
+      expect(src, contains('SpeechToText.androidNoBluetooth'));
+      expect(src, contains('cancelOnError: false'));
+      expect(src, contains('partialResults: true'));
+    });
+    test('locale candidates fall back bn -> system -> en -> default', () {
+      final c = voiceLocaleCandidates(
+        lang: 'bn',
+        availableIds: const [],
+        systemLocaleId: 'en_US',
+      );
+      expect(c.first, 'bn_BD');
+      expect(c, contains('en_US'));
+      expect(c.last, isNull);
     });
   });
 }

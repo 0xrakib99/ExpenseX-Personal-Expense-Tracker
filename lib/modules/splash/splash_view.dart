@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_screenutil/flutter_screenutil.dart';
 import 'package:get/get.dart';
 import '../../app/controllers/app_controller.dart';
 import '../dashboard/dashboard_view.dart';
@@ -32,18 +33,51 @@ class _SplashViewState extends State<SplashView> {
     }
   }
 
-  // Rakib's logo image fills the whole screen (no app bar, no extra
-  // text or spinner), then goes straight to Home (or Lock if enabled).
+  // Rakib's logo, responsive with ScreenUtil: centred, contained and
+  // never full-screen, so it does not look too big or get cropped.
   @override
   Widget build(BuildContext context) {
-    final size = MediaQuery.sizeOf(context);
+    final logoSize = 240.w;
     return Scaffold(
-      body: Image.asset(
-        'assets/icon/expensex_splash.jpg',
-        key: const Key('splashLogo'),
-        width: size.width,
-        height: size.height,
-        fit: BoxFit.cover,
+      body: Container(
+        width: MediaQuery.sizeOf(context).width,
+        height: MediaQuery.sizeOf(context).height,
+        decoration: const BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topCenter,
+            end: Alignment.bottomCenter,
+            colors: [Color(0xFF2A0A5E), Color(0xFF12042B)],
+          ),
+        ),
+        child: SafeArea(
+          child: Center(
+            child: Padding(
+              padding: EdgeInsets.symmetric(horizontal: 40.w),
+              child: Container(
+                decoration: BoxDecoration(
+                  borderRadius: BorderRadius.circular(52.r),
+                  boxShadow: [
+                    BoxShadow(
+                      color: const Color(0xFF7C3AED).withValues(alpha: 0.45),
+                      blurRadius: 36.r,
+                      offset: Offset(0, 14.h),
+                    ),
+                  ],
+                ),
+                child: ClipRRect(
+                  borderRadius: BorderRadius.circular(52.r),
+                  child: Image.asset(
+                    'assets/icon/expensex_splash.jpg',
+                    key: const Key('splashLogo'),
+                    width: logoSize,
+                    height: logoSize,
+                    fit: BoxFit.contain,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
       ),
     );
   }
