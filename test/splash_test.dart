@@ -36,6 +36,11 @@ void main() {
         await tester.pump();
         expect(find.byType(SplashView), findsOneWidget);
         expect(find.byKey(const Key('splashLogo')), findsOneWidget);
+        expect(find.byType(AppBar), findsNothing);
+        final logo = tester.widget<Image>(find.byKey(const Key('splashLogo')));
+        expect(logo.fit, BoxFit.cover);
+        expect(tester.getSize(find.byKey(const Key('splashLogo'))),
+            const Size(360, 640));
         await tester.pump(const Duration(milliseconds: 1300));
         await tester.pump(const Duration(milliseconds: 400));
         expect(find.byType(SplashView), findsNothing);

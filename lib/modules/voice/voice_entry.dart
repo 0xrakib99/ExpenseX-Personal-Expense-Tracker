@@ -74,6 +74,80 @@ class _VoiceOutcome {
   final bool manual;
 }
 
+/// Locale candidates in the order they should be tried. Bangla first
+/// (bn_BD, then any bn*), then the phone system locale, then English,
+/// then null (device default). If the recognizer rejects one language
+/// (missing voice pack), the next candidate is tried automatically
+/// instead of showing an error straight away.
+List<String?> voiceLocaleCandidates({
+  required String lang,
+  required List<String> availableIds,
+  String? systemLocaleId,
+}) {
+  String norm(String id) => id.toLowerCase().replaceAll('-', '_');
+  final out = <String?>[];
+  final seen = <String>{};
+  void add(String? id) {
+    final key = id == null ? '<default>' : norm(id);
+    if (seen.add(key)) out.add(id);
+  }
+
+  void addExact(String wanted) {
+    for (final id in availableIds) {
+      if (norm(id) == wanted) add(id);
+    }
+  }
+
+  void addPrefix(String prefix) {
+    for (final id in availableIds) {
+      if (norm(id).startsWith(prefix)) add(id);
+    }
+  }
+
+  if (lang == 'bn') {
+    addExact('bn_bd');
+    addPrefix('bn');
+    // Even when the phone does not list Bangla, ask for bn_BD once:
+    // some recognizers accept it without listing it.
+    if (out.isEmpty) add('bn_BD');
+    add(systemLocaleId);
+    addExact('en_us');
+    addPrefix('en');
+  } else {
+    addExact('en_us');
+    addPrefix('en');
+    if (out.isEmpty) add('en_US');
+    add(systemLocaleId);
+    addExact('bn_bd');
+    addPrefix('bn');
+  }
+  add(null);
+  return out;
+}
+
+/// Specific, honest error message per recognizer error code.
+String voiceErrorTranslationKey(String errorMsg) {
+  final e = errorMsg.toLowerCase();
+  if (e.contains('permission') || e.contains('insufficient')) {
+    return 'voicePermissionDenied';
+  }
+  if (e.contains('language')) return 'voiceLanguageUnavailable';
+  if (e.contains('network')) return 'voiceNetworkError';
+  if (e.contains('busy') || e.contains('audio')) return 'voiceMicBusy';
+  if (e.contains('no_match') || e.contains('speech_timeout')) {
+    return 'voiceNoSpeech';
+  }
+  return 'voiceUnavailable';
+}
+
+/// Language-pack errors mean: try the next locale candidate.
+bool voiceErrorShouldTryNextLocale(String errorMsg) =>
+    errorMsg.toLowerCase().contains('language');
+
+/// Busy recognizer usually clears after a short wait: retry once.
+bool voiceErrorShouldAutoRetry(String errorMsg) =>
+    errorMsg.toLowerCase().contains('busy');
+
 enum _ListenState { starting, listening, error }
 
 class _VoiceListeningSheet extends StatefulWidget {
@@ -83,13 +157,19 @@ class _VoiceListeningSheet extends StatefulWidget {
 }
 
 class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
-  final _speech = SpeechToText();
+  SpeechToText _speech = SpeechToText();
   _ListenState _state = _ListenState.starting;
   String _heard = '';
   String _errorKey = 'voiceUnavailable';
-  String? _localeId;
-  bool _localeFallback = false;
+  String _errorDetail = '';
+  List<String?> _candidates = const [null];
+  int _attempt = 0;
+  bool _autoRetried = false;
   bool _finished = false;
+  double _soundLevel = 0;
+  DateTime? _listenStartedAt;
+
+  bool get _localeFallback => _attempt > 0;
 
   @override
   void initState() {
@@ -103,12 +183,24 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
     super.dispose();
   }
 
-  Future<void> _start() async {
+  Future<void> _start({bool fresh = false}) async {
     if (!mounted) return;
+    if (fresh) {
+      // A brand-new recognizer instance re-requests microphone
+      // permission and clears a stuck/busy recognizer on retry.
+      await _speech.cancel();
+      _speech = SpeechToText();
+      await Future<void>.delayed(const Duration(milliseconds: 350));
+      if (!mounted) return;
+    }
     setState(() {
       _state = _ListenState.starting;
       _heard = '';
+      _errorDetail = '';
       _finished = false;
+      _attempt = 0;
+      _autoRetried = false;
+      _soundLevel = 0;
     });
     bool available = false;
     try {
@@ -131,66 +223,83 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
         _errorKey = hasPermission
             ? 'voiceUnavailable'
             : 'voicePermissionDenied';
+        _errorDetail = hasPermission
+            ? 'recognizer_not_available'
+            : 'microphone_permission_denied';
       });
       return;
     }
-    _localeId = await _pickLocale();
+    _candidates = await _loadCandidates();
     if (!mounted) return;
-    setState(() => _state = _ListenState.listening);
+    await _listenAttempt();
+  }
+
+  Future<List<String?>> _loadCandidates() async {
+    final lang = Get.find<AppController>().lang.value;
+    List<String> ids = const [];
+    String? systemId;
+    try {
+      ids = (await _speech.locales()).map((l) => l.localeId).toList();
+    } catch (_) {}
+    try {
+      systemId = (await _speech.systemLocale())?.localeId;
+    } catch (_) {}
+    return voiceLocaleCandidates(
+      lang: lang,
+      availableIds: ids,
+      systemLocaleId: systemId,
+    );
+  }
+
+  Future<void> _listenAttempt() async {
+    if (!mounted || _finished) return;
+    setState(() {
+      _state = _ListenState.listening;
+      _soundLevel = 0;
+    });
+    _listenStartedAt = DateTime.now();
     try {
       await _speech.listen(
         onResult: _onResult,
+        onSoundLevelChange: (level) {
+          if (!mounted || _state != _ListenState.listening) return;
+          final v = ((level + 2) / 12).clamp(0.0, 1.0);
+          if ((v - _soundLevel).abs() > 0.04) {
+            setState(() => _soundLevel = v);
+          }
+        },
         listenOptions: SpeechListenOptions(
           partialResults: true,
-          cancelOnError: false,
-          listenMode: ListenMode.confirmation,
-          localeId: _localeId,
+          cancelOnError: true,
+          listenMode: ListenMode.dictation,
+          localeId: _candidates[_attempt],
           listenFor: const Duration(seconds: 30),
-          pauseFor: const Duration(seconds: 5),
+          pauseFor: const Duration(seconds: 6),
         ),
       );
     } catch (_) {
       if (mounted && _heard.isEmpty) {
-        setState(() {
-          _state = _ListenState.error;
-          _errorKey = 'voiceUnavailable';
-        });
+        await _tryNextLocaleOrError('voiceUnavailable', 'listen_failed');
       }
     }
   }
 
-  /// bn_BD (then any bn*) when the app language is Bangla, en_US (then any
-  /// en*) for English. Falls back to the device system locale and says so.
-  Future<String?> _pickLocale() async {
-    final lang = Get.find<AppController>().lang.value;
-    try {
-      final locales = await _speech.locales();
-      final ids = locales.map((l) => l.localeId).toList();
-      String? pick(List<String> exact, String prefix) {
-        for (final e in exact) {
-          for (final id in ids) {
-            if (id.toLowerCase().replaceAll('-', '_') == e) return id;
-          }
-        }
-        for (final id in ids) {
-          if (id.toLowerCase().startsWith(prefix)) return id;
-        }
-        return null;
-      }
-
-      final chosen = lang == 'bn'
-          ? pick(['bn_bd', 'bn'], 'bn')
-          : pick(['en_us', 'en'], 'en');
-      if (chosen != null) {
-        _localeFallback = false;
-        return chosen;
-      }
-      _localeFallback = true;
-      final system = await _speech.systemLocale();
-      return system?.localeId;
-    } catch (_) {
-      _localeFallback = true;
-      return null;
+  /// Move to the next locale candidate, or show the error when no
+  /// candidate is left.
+  Future<void> _tryNextLocaleOrError(String key, String detail) async {
+    if (_attempt + 1 < _candidates.length) {
+      _attempt++;
+      if (!mounted) return;
+      setState(() => _state = _ListenState.starting);
+      await Future<void>.delayed(const Duration(milliseconds: 300));
+      if (!mounted || _finished) return;
+      await _listenAttempt();
+    } else if (mounted) {
+      setState(() {
+        _state = _ListenState.error;
+        _errorKey = key;
+        _errorDetail = detail;
+      });
     }
   }
 
@@ -209,10 +318,22 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       if (_heard.trim().isNotEmpty) {
         _finish(_heard);
       } else if (status == 'done') {
-        setState(() {
-          _state = _ListenState.error;
-          _errorKey = 'voiceNoSpeech';
-        });
+        // Recognizer ended almost immediately with nothing heard:
+        // usually the locale was rejected, so try the next one.
+        final started = _listenStartedAt;
+        final quick =
+            started != null &&
+            DateTime.now().difference(started) <
+                const Duration(milliseconds: 1800);
+        if (quick && _attempt + 1 < _candidates.length) {
+          _tryNextLocaleOrError('voiceNoSpeech', 'ended_immediately');
+        } else {
+          setState(() {
+            _state = _ListenState.error;
+            _errorKey = 'voiceNoSpeech';
+            _errorDetail = '';
+          });
+        }
       }
     }
   }
@@ -223,14 +344,23 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       _finish(_heard);
       return;
     }
+    final msg = error.errorMsg;
+    if (voiceErrorShouldTryNextLocale(msg)) {
+      _tryNextLocaleOrError(voiceErrorTranslationKey(msg), msg);
+      return;
+    }
+    if (voiceErrorShouldAutoRetry(msg) && !_autoRetried) {
+      _autoRetried = true;
+      setState(() => _state = _ListenState.starting);
+      Future<void>.delayed(const Duration(milliseconds: 800), () {
+        if (mounted && !_finished) _listenAttempt();
+      });
+      return;
+    }
     setState(() {
       _state = _ListenState.error;
-      _errorKey = error.errorMsg.contains('permission')
-          ? 'voicePermissionDenied'
-          : (error.errorMsg.contains('no_match') ||
-                    error.errorMsg.contains('speech_timeout')
-                ? 'voiceNoSpeech'
-                : 'voiceUnavailable');
+      _errorKey = voiceErrorTranslationKey(msg);
+      _errorDetail = msg;
     });
   }
 
@@ -249,6 +379,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
       setState(() {
         _state = _ListenState.error;
         _errorKey = 'voiceNoSpeech';
+        _errorDetail = '';
       });
     }
   }
@@ -301,6 +432,32 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
                 context,
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
+            if (_state == _ListenState.listening) ...[
+              const SizedBox(height: 12),
+              // Live mic level so it is clear the phone can hear.
+              ClipRRect(
+                borderRadius: BorderRadius.circular(99),
+                child: LinearProgressIndicator(
+                  key: const Key('voiceSoundLevel'),
+                  value: _soundLevel,
+                  minHeight: 8,
+                  backgroundColor: scheme.surfaceContainerHighest,
+                  color: AppTheme.lime,
+                ),
+              ),
+            ],
+            if (_state == _ListenState.error && _errorDetail.isNotEmpty) ...[
+              const SizedBox(height: 6),
+              Text(
+                _errorDetail,
+                key: const Key('voiceErrorDetail'),
+                textAlign: TextAlign.center,
+                style: TextStyle(
+                  fontSize: 11.5,
+                  color: scheme.onSurface.withValues(alpha: .5),
+                ),
+              ),
+            ],
             const SizedBox(height: 8),
             Obx(() {
               // Read observables synchronously BEFORE the ternary: while
@@ -350,7 +507,7 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
                 width: double.infinity,
                 child: FilledButton.icon(
                   key: const Key('voiceRetryBtn'),
-                  onPressed: _start,
+                  onPressed: () => _start(fresh: true),
                   icon: const Icon(Icons.refresh_rounded),
                   label: Text('voiceTryAgain'.tr),
                 ),
