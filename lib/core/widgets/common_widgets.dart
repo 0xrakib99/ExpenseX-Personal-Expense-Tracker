@@ -72,6 +72,46 @@ class LimeFab extends StatelessWidget {
   );
 }
 
+/// Lime pill FAB with the + icon and label both inside the button.
+/// Use this (never a circular shape) whenever a FAB carries text.
+class LimeExtendedFab extends StatelessWidget {
+  const LimeExtendedFab({
+    super.key,
+    required this.onPressed,
+    required this.label,
+    this.tooltip,
+  });
+  final VoidCallback onPressed;
+  final String label;
+  final String? tooltip;
+  @override
+  Widget build(BuildContext context) => ConstrainedBox(
+    // Never wider than the screen (minus Scaffold FAB margins): a long
+    // Bangla label ellipsizes inside the pill instead of spilling out.
+    constraints: BoxConstraints(
+      maxWidth: MediaQuery.sizeOf(context).width - 32,
+    ),
+    child: FloatingActionButton.extended(
+      key: const Key('limeExtendedFab'),
+      onPressed: onPressed,
+      tooltip: tooltip ?? label,
+      backgroundColor: AppTheme.lime,
+      foregroundColor: Colors.black,
+      shape: const StadiumBorder(),
+      extendedPadding: const EdgeInsets.symmetric(horizontal: 18),
+      icon: const Icon(Icons.add, size: 24),
+      label: Flexible(
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(fontWeight: FontWeight.w800),
+        ),
+      ),
+    ),
+  );
+}
+
 /// Real-data sparkline. All-zero series draws an honest flat line.
 class Sparkline extends StatelessWidget {
   const Sparkline({super.key, required this.values, required this.color});

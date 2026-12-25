@@ -95,11 +95,15 @@ class AppTheme {
         ),
         showCheckmark: false,
       ),
+      // StadiumBorder, not CircleBorder: a circle shape also applies to
+      // FloatingActionButton.extended and squeezes its icon+label outside
+      // the button. On a square icon-only FAB a stadium still looks round;
+      // on an extended FAB it becomes a proper pill containing the label.
       floatingActionButtonTheme: const FloatingActionButtonThemeData(
         backgroundColor: lime,
         foregroundColor: Colors.black,
         elevation: 4,
-        shape: CircleBorder(),
+        shape: StadiumBorder(),
       ),
     );
   }

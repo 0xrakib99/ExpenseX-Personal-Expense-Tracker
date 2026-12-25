@@ -136,10 +136,12 @@ class _DashboardViewState extends State<DashboardView> {
             Text(
               'yourTotalBalance'.tr.toUpperCase(),
               key: const Key('totalBalanceTitle'),
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
               style: const TextStyle(
-                fontSize: 26,
+                fontSize: 19,
                 fontWeight: FontWeight.w900,
-                letterSpacing: .4,
+                letterSpacing: .2,
                 height: 1.05,
               ),
             ),

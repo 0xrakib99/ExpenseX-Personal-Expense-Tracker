@@ -35,9 +35,9 @@ class CategoriesView extends StatelessWidget {
               ])));
           });
       }),
-      floatingActionButton:FloatingActionButton.extended(
+      floatingActionButton:LimeExtendedFab(
         onPressed:()=>Get.to(()=>const CategoryFormView()),
-        icon:const Icon(Icons.add),label:Text('addCategory'.tr)));
+        label:'addCategory'.tr));
   }
 }
 class CategoryFormView extends StatefulWidget {
