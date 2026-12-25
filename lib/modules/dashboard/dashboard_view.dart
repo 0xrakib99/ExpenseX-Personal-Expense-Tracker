@@ -127,6 +127,7 @@ class _DashboardViewState extends State<DashboardView> {
         final totals = c.totals;
         final month = c.monthTotals;
         final cur = c.currency.value;
+        final hidden = c.hideBalance.value;
         final saved = month.income - month.expense;
         final bars = _bars(c);
         final maxV = bars.fold<int>(1, (m, e) => math.max(m, e.$2));
@@ -174,6 +175,23 @@ class _DashboardViewState extends State<DashboardView> {
                           ),
                         ),
                       ),
+                      IconButton(
+                        key: const Key('hideBalanceToggle'),
+                        tooltip: (hidden ? 'showBalance' : 'hideBalance').tr,
+                        onPressed: c.toggleHideBalance,
+                        icon: Icon(
+                          hidden
+                              ? Icons.visibility_off_rounded
+                              : Icons.visibility_rounded,
+                          color: Colors.white,
+                          size: 22,
+                        ),
+                        padding: EdgeInsets.zero,
+                        constraints: const BoxConstraints(
+                          minWidth: 40,
+                          minHeight: 40,
+                        ),
+                      ),
                       const Icon(
                         Icons.account_balance_wallet_rounded,
                         color: Colors.white70,
@@ -186,7 +204,7 @@ class _DashboardViewState extends State<DashboardView> {
                     fit: BoxFit.scaleDown,
                     alignment: Alignment.centerLeft,
                     child: Text(
-                      money(totals.balance, cur),
+                      moneyOrMasked(totals.balance, cur, hidden),
                       key: const Key('balanceText'),
                       maxLines: 1,
                       style: const TextStyle(
@@ -201,19 +219,19 @@ class _DashboardViewState extends State<DashboardView> {
                     children: [
                       _stat(
                         'income'.tr,
-                        money(month.income, cur),
+                        moneyOrMasked(month.income, cur, hidden),
                         Icons.arrow_downward_rounded,
                         AppTheme.incomeDark,
                       ),
                       _stat(
                         'expenses'.tr,
-                        money(month.expense, cur),
+                        moneyOrMasked(month.expense, cur, hidden),
                         Icons.arrow_upward_rounded,
                         AppTheme.expenseDark,
                       ),
                       _stat(
                         'savedAmount'.tr,
-                        money(saved, cur),
+                        moneyOrMasked(saved, cur, hidden),
                         Icons.savings_rounded,
                         AppTheme.lime,
                       ),

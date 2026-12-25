@@ -158,6 +158,18 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         title: Text('analytics'.tr, key: const Key('analyticsTitle')),
         centerTitle: true,
         actions: [
+          Obx(
+            () => IconButton(
+              key: const Key('analyticsHideBalanceToggle'),
+              tooltip: (c.hideBalance.value ? 'showBalance' : 'hideBalance').tr,
+              onPressed: c.toggleHideBalance,
+              icon: Icon(
+                c.hideBalance.value
+                    ? Icons.visibility_off_rounded
+                    : Icons.visibility_rounded,
+              ),
+            ),
+          ),
           PopupMenuButton<bool>(
             key: const Key('analyticsDownload'),
             icon: const Icon(Icons.download_rounded),
@@ -176,6 +188,8 @@ class _AnalyticsViewState extends State<AnalyticsView> {
         final budgetCount = c.budgets.length;
         final lang = c.lang.value;
         final cur = c.currency.value;
+        final hidden = c.hideBalance.value;
+        assert(hidden == c.hideBalance.value);
         assert(txCount >= 0 && budgetCount >= 0);
         return ListView(
           padding: const EdgeInsets.fromLTRB(16, 8, 16, 32),
@@ -197,6 +211,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
   /// Income / Expenses / Saving summary cards in a 3-column grid
   /// (this month, real data). Tapping a card opens its tab — easy to use.
   Widget _summaryGrid(AppController c, String cur, ColorScheme scheme) {
+    final hidden = c.hideBalance.value;
     final now = DateTime.now();
     final m = switch (_summaryPeriod) {
       _SummaryPeriod.day => FinanceService.totals(
@@ -270,7 +285,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                 fit: BoxFit.scaleDown,
                 alignment: Alignment.centerLeft,
                 child: Text(
-                  money(amount, cur),
+                  moneyOrMasked(amount, cur, hidden),
                   maxLines: 1,
                   style: const TextStyle(
                     fontSize: 16,
@@ -445,6 +460,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     String cur,
     ColorScheme scheme,
   ) {
+    final hidden = c.hideBalance.value;
     final income = _tab == _Tab.income;
     final type = income ? TxType.income : TxType.expense;
     final now = DateTime.now();
@@ -540,7 +556,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                       fit: BoxFit.scaleDown,
                       alignment: Alignment.centerLeft,
                       child: Text(
-                        money(total, cur),
+                        moneyOrMasked(total, cur, hidden),
                         key: const Key('analyticsTotal'),
                         style: const TextStyle(
                           fontSize: 29,
@@ -599,7 +615,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                           showTitles: true,
                           reservedSize: 44,
                           getTitlesWidget: (v, meta) => Text(
-                            _compact((v * 100).round(), cur),
+                            _compact((v * 100).round(), cur, hidden),
                             style: TextStyle(
                               fontSize: 10,
                               color: scheme.onSurface.withValues(alpha: .5),
@@ -737,6 +753,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     ColorScheme scheme,
     Color accent,
   ) {
+    final hidden = c.hideBalance.value;
     final cat = c.categoryOf(t.categoryId);
     final income = t.type == TxType.income;
     return Padding(
@@ -779,7 +796,9 @@ class _AnalyticsViewState extends State<AnalyticsView> {
             crossAxisAlignment: CrossAxisAlignment.end,
             children: [
               Text(
-                '${income ? '+' : '-'}${money(t.amountMinor, cur)}',
+                hidden
+                    ? maskedAmount
+                    : '${income ? '+' : '-'}${money(t.amountMinor, cur)}',
                 style: TextStyle(
                   fontWeight: FontWeight.w800,
                   color: income
@@ -802,7 +821,8 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     );
   }
 
-  String _compact(int minor, String cur) {
+  String _compact(int minor, String cur, bool hidden) {
+    if (hidden) return maskedAmount;
     final v = minor / 100;
     final sym = money(0, cur).replaceAll(RegExp(r'[0-9.,-]'), '');
     if (v.abs() >= 100000) return '$sym${(v / 100000).toStringAsFixed(1)}L';
@@ -819,6 +839,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
     String cur,
     ColorScheme scheme,
   ) {
+    final hidden = c.hideBalance.value;
     final now = DateTime.now();
     final monthTxs = FinanceService.inPeriod(c.txs, ReportPeriod.monthly, now);
     final byCat = FinanceService.expenseByCategory(monthTxs);
@@ -1008,7 +1029,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                           FittedBox(
                             fit: BoxFit.scaleDown,
                             child: Text(
-                              money(spent, cur),
+                              moneyOrMasked(spent, cur, hidden),
                               style: const TextStyle(
                                 fontSize: 23,
                                 fontWeight: FontWeight.w800,
@@ -1020,7 +1041,11 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                           if (totalBudget > 0)
                             Text(
                               'ofBudget'.trParams({
-                                'amount': money(totalBudget, cur),
+                                'amount': moneyOrMasked(
+                                  totalBudget,
+                                  cur,
+                                  hidden,
+                                ),
                               }),
                               style: TextStyle(
                                 fontSize: 12.5,
@@ -1156,7 +1181,9 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                           ),
                         ),
                         Text(
-                          itemBudget > 0
+                          hidden
+                              ? maskedAmount
+                              : itemBudget > 0
                               ? '${money(itemSpent, cur)} / ${money(itemBudget, cur)}'
                               : money(itemSpent, cur),
                           style: TextStyle(
@@ -1191,7 +1218,7 @@ class _AnalyticsViewState extends State<AnalyticsView> {
                     if (itemBudget > 0) ...[
                       const SizedBox(height: 6),
                       Text(
-                        '${money(math.max(0, itemBudget - itemSpent), cur)} ${'remaining'.tr.toLowerCase()}',
+                        '${moneyOrMasked(math.max(0, itemBudget - itemSpent), cur, hidden)} ${'remaining'.tr.toLowerCase()}',
                         style: TextStyle(
                           fontSize: 12,
                           color: scheme.onSurface.withValues(alpha: .55),
