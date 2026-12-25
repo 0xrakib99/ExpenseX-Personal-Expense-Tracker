@@ -302,19 +302,25 @@ class _VoiceListeningSheetState extends State<_VoiceListeningSheet> {
               ).textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w800),
             ),
             const SizedBox(height: 8),
-            Obx(
-              () => Text(
+            Obx(() {
+              // Read observables synchronously BEFORE the ternary: while
+              // nothing has been heard yet the hint branch must still track
+              // hideBalance/lang, otherwise GetX throws "improper use of a
+              // GetX" the moment the mic is tapped (v13 bug).
+              final hidden = c.hideBalance.value;
+              c.lang.value;
+              return Text(
                 _heard.isEmpty
                     ? 'voiceHint'.tr
-                    : maskDigitsInText(_heard, c.hideBalance.value),
+                    : maskDigitsInText(_heard, hidden),
                 key: const Key('voiceHeardText'),
                 textAlign: TextAlign.center,
                 style: TextStyle(
                   fontSize: _heard.isEmpty ? 13.5 : 17,
                   color: scheme.onSurface.withValues(alpha: .65),
                 ),
-              ),
-            ),
+              );
+            }),
             if (_localeFallback && _state != _ListenState.error) ...[
               const SizedBox(height: 8),
               Text(
@@ -477,21 +483,26 @@ class _VoiceConfirmSheetState extends State<VoiceConfirmSheet> {
                         const Icon(Icons.mic_rounded, size: 20),
                         const SizedBox(width: 10),
                         Expanded(
-                          child: Obx(
-                            () => Text(
+                          child: Obx(() {
+                            // Same guard as the listening sheet: read the
+                            // observables before the ternary so an empty
+                            // heard text cannot trigger GetX improper use.
+                            final hidden = c.hideBalance.value;
+                            c.lang.value;
+                            return Text(
                               widget.parsed.heardText.isEmpty
                                   ? 'voiceNoSpeech'.tr
                                   : maskDigitsInText(
                                       widget.parsed.heardText,
-                                      c.hideBalance.value,
+                                      hidden,
                                     ),
                               key: const Key('voiceConfirmHeard'),
                               style: const TextStyle(
                                 fontSize: 15.5,
                                 fontWeight: FontWeight.w600,
                               ),
-                            ),
-                          ),
+                            );
+                          }),
                         ),
                       ],
                     ),
