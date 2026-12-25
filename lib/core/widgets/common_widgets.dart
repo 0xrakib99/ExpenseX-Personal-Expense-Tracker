@@ -62,6 +62,7 @@ class LimeFab extends StatelessWidget {
   final String? tooltip;
   @override
   Widget build(BuildContext context) => FloatingActionButton(
+    heroTag: null,
     key: const Key('limeFab'),
     onPressed: onPressed,
     tooltip: tooltip,
@@ -92,6 +93,7 @@ class LimeExtendedFab extends StatelessWidget {
       maxWidth: MediaQuery.sizeOf(context).width - 32,
     ),
     child: FloatingActionButton.extended(
+      heroTag: null,
       key: const Key('limeExtendedFab'),
       onPressed: onPressed,
       tooltip: tooltip ?? label,

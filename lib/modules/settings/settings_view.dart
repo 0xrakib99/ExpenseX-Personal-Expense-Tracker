@@ -10,6 +10,7 @@ import '../../app/controllers/app_controller.dart';
 import '../../app/services/pin_service.dart';
 import '../../core/constants/app_constants.dart';
 import '../categories/categories_view.dart';
+import '../onboarding/onboarding_view.dart';
 import 'lock_view.dart';
 
 class SettingsView extends StatelessWidget {
@@ -118,8 +119,15 @@ class SettingsView extends StatelessWidget {
               onTap:()=>_importPaste(context,c)),
           ])),
           const SizedBox(height:12),
-          Card(child:ListTile(leading:const Icon(Icons.info_outline),
-            title:Text('about'.tr),subtitle:Text('${'aboutBody'.tr}\n${'version'.tr}'))),
+          Card(child:Column(children:[
+            ListTile(leading:const Icon(Icons.slideshow_outlined),
+              title:Text('seeIntro'.tr),
+              trailing:const Icon(Icons.chevron_right),
+              onTap:()=>Get.to(()=>const OnboardingView(replay:true))),
+            ListTile(leading:const Icon(Icons.info_outline),
+              title:Text('about'.tr),
+              subtitle:Text('${'aboutBody'.tr}\n${'version'.tr}')),
+          ])),
         ]);
       }));
   }
