@@ -13,7 +13,6 @@ import '../categories/categories_view.dart';
 import '../analytics/analytics_view.dart';
 import '../settings/settings_view.dart';
 import '../transactions/transactions_view.dart';
-import '../voice/voice_entry.dart';
 
 class MainView extends StatefulWidget {
   const MainView({super.key});
@@ -245,8 +244,6 @@ class _DashboardViewState extends State<DashboardView> {
                 ],
               ),
             ),
-            const SizedBox(height: 18),
-            const VoiceMicButton(buttonKey: Key('homeVoiceBtn')),
             const SizedBox(height: 24),
             Row(
               children: [

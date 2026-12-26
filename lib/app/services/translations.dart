@@ -141,36 +141,10 @@ class AppTranslations extends Translations {
       'left': 'Left',
       'yearlyNote':
           'Yearly budget = this month budget x 12; spent is this year actual expense.',
-      'version': 'Version 1.0.0+18',
+      'version': 'Version 1.0.0+19',
       'about': 'About',
       'hideBalance': 'Hide balance',
       'showBalance': 'Show balance',
-      'voiceAdd': 'Add by voice',
-      'voiceNative': 'Google voice (offline first)',
-      'voiceStarting': 'Starting microphone…',
-      'voiceListening': 'Listening… say the item and amount',
-      'voiceHint': 'Example: "potato 50 taka" or "salary 5000"',
-      'voiceStop': 'Stop',
-      'voiceTryAgain': 'Try again',
-      'voiceManualAdd': 'Add manually',
-      'voiceOpenSettings': 'Open phone Settings',
-      'voicePermissionDenied':
-          'Microphone permission is off. Allow it in phone Settings, or add manually.',
-      'voiceUnavailable':
-          'Voice recognition is not available on this phone. You can add manually.',
-      'voiceNoSpeech': 'Nothing was heard. Try again or add manually.',
-      'voiceNetworkError':
-          'Voice needs internet on this phone and the connection failed. Check internet and try again, or add manually.',
-      'voiceLanguageUnavailable':
-          'No voice language worked on this phone. Pick English above and try again, or add manually. Optional: install Bangla voice in Google app Settings > Voice > Offline speech recognition.',
-      'voiceLangAuto': 'Auto',
-      'voiceLangLabel': 'Voice language',
-      'voiceMicBusy':
-          'The microphone is busy or could not start. Close other apps using the mic and try again.',
-      'voiceLocaleFallback':
-          'Bangla voice was not found on this phone, so English voice is listening. Say it in English, e.g. "potato 50 taka". Optional: install Bangla in Google app Settings > Voice > Offline speech recognition.',
-      'voiceConfirmTitle': 'Check and save',
-      'voiceNoAmount': 'No amount was heard — please type the amount.',
       'aboutBody':
           'ExpenseX is a private, offline personal expense tracker. Your data stays on this device unless you export a backup.',
     },
@@ -312,37 +286,10 @@ class AppTranslations extends Translations {
       'left': 'বাকি',
       'yearlyNote':
           'বাৎসরিক বাজেট = এই মাসের বাজেট x ১২; খরচ এই বছরের আসল খরচ।',
-      'version': 'সংস্করণ 1.0.0+18',
+      'version': 'সংস্করণ 1.0.0+19',
       'about': 'সম্পর্কে',
       'hideBalance': 'ব্যালান্স লুকান',
       'showBalance': 'ব্যালান্স দেখান',
-      'voiceAdd': 'ভয়েসে যোগ করুন',
-      'voiceNative': 'Google voice (offline আগে)',
-      'voiceStarting': 'মাইক্রোফোন চালু হচ্ছে…',
-      'voiceListening': 'শুনছি… জিনিসের নাম ও টাকার পরিমাণ বলুন',
-      'voiceHint': 'উদাহরণ: "আলু ৫০ টাকা" অথবা "বেতন ৫০০০ টাকা পেলাম"',
-      'voiceStop': 'থামুন',
-      'voiceTryAgain': 'আবার চেষ্টা করুন',
-      'voiceManualAdd': 'হাতে লিখে যোগ করুন',
-      'voiceOpenSettings': 'ফোন Settings খুলুন',
-      'voicePermissionDenied':
-          'মাইক্রোফোনের অনুমতি বন্ধ আছে। ফোনের Settings থেকে অনুমতি দিন, অথবা হাতে লিখে যোগ করুন।',
-      'voiceUnavailable':
-          'এই ফোনে ভয়েস চেনার সুবিধা পাওয়া যাচ্ছে না। হাতে লিখে যোগ করতে পারবেন।',
-      'voiceNoSpeech':
-          'কিছু শোনা যায়নি। আবার চেষ্টা করুন অথবা হাতে লিখে যোগ করুন।',
-      'voiceNetworkError':
-          'এই ফোনে ভয়েসের জন্য ইন্টারনেট লাগে, সংযোগ হয়নি। ইন্টারনেট দেখে আবার চেষ্টা করুন, অথবা হাতে লিখে যোগ করুন।',
-      'voiceLanguageUnavailable':
-          'এই ফোনে কোনো ভয়েস ভাষা কাজ করেনি। উপরে English বেছে আবার চেষ্টা করুন, অথবা হাতে লিখে যোগ করুন। চাইলে Google app Settings > Voice > Offline speech recognition থেকে বাংলা voice install করতে পারেন।',
-      'voiceLangAuto': 'অটো',
-      'voiceLangLabel': 'ভয়েসের ভাষা',
-      'voiceMicBusy':
-          'মাইক্রোফোন ব্যস্ত আছে বা চালু হয়নি। মাইক ব্যবহার করা অন্য অ্যাপ বন্ধ করে আবার চেষ্টা করুন।',
-      'voiceLocaleFallback':
-          'এই ফোনে বাংলা ভয়েস পাওয়া যায়নি, তাই English ভয়েস শুনছে। English-এ বলুন, যেমন "potato 50 taka"। চাইলে Google app Settings > Voice > Offline speech recognition থেকে বাংলা install করতে পারেন।',
-      'voiceConfirmTitle': 'যাচাই করে সংরক্ষণ করুন',
-      'voiceNoAmount': 'টাকার পরিমাণ শোনা যায়নি — পরিমাণটি লিখে দিন।',
       'aboutBody':
           'ExpenseX একটি ব্যক্তিগত অফলাইন খরচ ট্র্যাকার। ব্যাকআপ রপ্তানি না করলে আপনার তথ্য এই ডিভাইসেই থাকে।',
     },

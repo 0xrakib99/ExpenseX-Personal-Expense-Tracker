@@ -6,7 +6,6 @@ import '../../app/services/finance_service.dart';
 import '../../core/theme/app_theme.dart';
 import '../../core/utils/format_utils.dart';
 import '../../core/widgets/common_widgets.dart';
-import '../voice/voice_entry.dart';
 
 /// Activity screen — dark premium design from Rakib's reference screenshot,
 /// shown dark regardless of the app Light/Dark setting.
@@ -189,11 +188,7 @@ class _TransactionsViewState extends State<TransactionsView> {
                     'trackEvery'.tr,
                     style: const TextStyle(color: _muted, fontSize: 14.5),
                   ),
-                  const SizedBox(height: 16),
-                  const VoiceMicButton(
-                    buttonKey: Key('activityVoiceBtn'),
-                    dark: true,
-                  ),
+
                   if (_searchOpen) ...[
                     const SizedBox(height: 16),
                     TextField(

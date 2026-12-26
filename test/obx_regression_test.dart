@@ -1,7 +1,6 @@
 import 'package:expensex/app/controllers/app_controller.dart';
 import 'package:expensex/app/models/models.dart';
 import 'package:expensex/app/services/translations.dart';
-import 'package:expensex/app/services/voice_parser.dart';
 import 'package:expensex/core/theme/app_theme.dart';
 import 'package:expensex/data/repositories/repositories.dart';
 import 'package:expensex/modules/analytics/analytics_view.dart';
@@ -10,14 +9,13 @@ import 'package:expensex/modules/categories/categories_view.dart';
 import 'package:expensex/modules/dashboard/dashboard_view.dart';
 import 'package:expensex/modules/settings/settings_view.dart';
 import 'package:expensex/modules/transactions/transactions_view.dart';
-import 'package:expensex/modules/voice/voice_entry.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
 import 'package:intl/date_symbol_data_local.dart';
 
-/// Regression guard for the GetX "improper use of Obx" red screen Rakib hit
-/// on "add by voice" (v13): an Obx builder that reads an observable only on
+/// Regression guard for the GetX "improper use of Obx" red screen: an Obx
+/// builder that reads an observable only on
 /// one branch of a ternary reads NOTHING on the other branch and throws.
 /// Every screen is pumped, lazy lists are scrolled, and the values the
 /// builders read (hide balance, language, theme) are toggled.
@@ -52,106 +50,23 @@ void main() {
     addTearDown(tester.view.reset);
   }
 
-  Future<void> presentSheet(
-      WidgetTester tester, Widget sheet, String lang) async {
-    await tester.pumpWidget(app(
-      Scaffold(
-        body: Builder(
-          builder: (context) => Center(
-            child: FilledButton(
-              key: const Key('openSheet'),
-              onPressed: () => showModalBottomSheet<bool>(
-                context: context,
-                isScrollControlled: true,
-                showDragHandle: true,
-                builder: (_) => sheet,
-              ),
-              child: const Text('open'),
-            ),
-          ),
-        ),
-      ),
-      lang,
-    ));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(find.byKey(const Key('openSheet')));
-    await tester.pump(const Duration(milliseconds: 500));
-  }
-
-  testWidgets(
-      'voice mic tap opens listening sheet with empty heard text, '
-      'no Obx exception, leave and re-enter', (tester) async {
+  testWidgets('no voice add button on Home, Activity or Settings',
+      (tester) async {
     phone(tester);
     await setup('bn');
-    await tester.pumpWidget(app(const DashboardView(), 'bn'));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(tester.takeException(), isNull);
-
-    for (var round = 0; round < 2; round++) {
-      await tester.ensureVisible(find.byKey(const Key('homeVoiceBtn')));
-      await tester.pump(const Duration(milliseconds: 200));
-      await tester.tap(find.byKey(const Key('homeVoiceBtn')));
-      // First frames: nothing heard yet (_heard == '').
-      await tester.pump(const Duration(milliseconds: 100));
-      expect(tester.takeException(), isNull,
-          reason: 'listening sheet Obx must read an observable even when '
-              'nothing has been heard yet');
-      await tester.pump(const Duration(milliseconds: 600));
-      expect(find.byKey(const Key('voiceHeardText')), findsOneWidget);
-      expect(find.byKey(const Key('voiceCancelBtn')), findsOneWidget);
-      // v18: tap always shows debug status + native Google voice button.
-      expect(find.byKey(const Key('voiceDebugStatus')), findsOneWidget);
-      expect(find.byKey(const Key('voiceNativeBtn')), findsOneWidget);
+    for (final screen in [
+      const DashboardView(),
+      const TransactionsView(),
+      const SettingsView(),
+    ]) {
+      await tester.pumpWidget(app(screen, 'bn'));
+      await tester.pump(const Duration(milliseconds: 300));
+      expect(find.byIcon(Icons.mic_rounded), findsNothing);
+      expect(find.byIcon(Icons.mic_outlined), findsNothing);
+      expect(find.byKey(const Key('homeVoiceBtn')), findsNothing);
+      expect(find.byKey(const Key('activityVoiceBtn')), findsNothing);
+      expect(find.byKey(const Key('voiceLangSetting')), findsNothing);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const Key('voiceCancelBtn')));
-      await tester.pump(const Duration(milliseconds: 500));
-      expect(tester.takeException(), isNull);
-      // Flush the initialize() timeout timer (v18 hang guard).
-      await tester.pump(const Duration(seconds: 5));
-    }
-  });
-
-  testWidgets('voice confirm sheet with empty heard text, no Obx exception',
-      (tester) async {
-    phone(tester);
-    final c = await setup('en');
-    await presentSheet(
-        tester, VoiceConfirmSheet(parsed: parseVoiceExpense('')), 'en');
-    expect(find.byKey(const Key('voiceConfirmHeard')), findsOneWidget);
-    expect(tester.takeException(), isNull,
-        reason: 'confirm sheet Obx must read an observable even when the '
-            'heard text is empty');
-    // Toggle the value the builder reads while the sheet is open.
-    c.hideBalance.value = true;
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.takeException(), isNull);
-    c.hideBalance.value = false;
-    await tester.pump(const Duration(milliseconds: 200));
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byKey(const Key('voiceConfirmCancel')));
-    await tester.tap(find.byKey(const Key('voiceConfirmCancel')));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('voice confirm income বেতন ৫০০০ টাকা পেলাম saves',
-      (tester) async {
-    phone(tester);
-    final c = await setup('bn');
-    await presentSheet(tester,
-        VoiceConfirmSheet(parsed: parseVoiceExpense('বেতন ৫০০০ টাকা পেলাম')),
-        'bn');
-    expect(tester.takeException(), isNull);
-    await tester.ensureVisible(find.byKey(const Key('voiceConfirmSave')));
-    await tester.pump(const Duration(milliseconds: 200));
-    await tester.tap(find.byKey(const Key('voiceConfirmSave')));
-    await tester.pump(const Duration(milliseconds: 500));
-    expect(c.aliveTxs.single.type, TxType.income);
-    expect(c.aliveTxs.single.amountMinor, 500000);
-    expect(c.totals.income, 500000);
-    expect(tester.takeException(), isNull);
-    for (var i = 0; i < 10; i++) {
-      await tester.pump(const Duration(milliseconds: 500));
     }
   });
 

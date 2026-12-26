@@ -146,17 +146,14 @@ void main() {
     expect(keys['bn_BD']!['showBalance'], 'ব্যালান্স দেখান');
     expect(keys['en_US']!['hideBalance'], 'Hide balance');
     expect(keys['en_US']!['showBalance'], 'Show balance');
-    expect(keys['bn_BD']!['version'], contains('1.0.0+18'));
-    expect(keys['en_US']!['version'], contains('1.0.0+18'));
+    expect(keys['bn_BD']!['version'], contains('1.0.0+19'));
+    expect(keys['en_US']!['version'], contains('1.0.0+19'));
   });
-  test('signedMoneyOrMasked and maskDigitsInText', () {
+  test('signedMoneyOrMasked', () {
     expect(signedMoneyOrMasked(500000, 'BDT', false, income: true), '+৳5,000');
     expect(signedMoneyOrMasked(120000, 'BDT', false, income: false), '-৳1,200');
     expect(signedMoneyOrMasked(500000, 'BDT', true, income: true), '••••');
     expect(signedMoneyOrMasked(120000, 'BDT', true, income: false), '••••');
-    expect(maskDigitsInText('bazar 500 taka', true), 'bazar •••• taka');
-    expect(maskDigitsInText('বাজার ৫০০ টাকা', true), 'বাজার •••• টাকা');
-    expect(maskDigitsInText('bazar 500 taka', false), 'bazar 500 taka');
   });
 
   testWidgets('activity cards and rows follow hide, eye unhides there', (
@@ -237,7 +234,7 @@ void main() {
 
   test('source guard: no raw money() in read-only UI surfaces', () {
     // Every read-only amount must go through moneyOrMasked /
-    // signedMoneyOrMasked / maskDigitsInText. Analytics keeps money()
+    // signedMoneyOrMasked. Analytics keeps money()
     // only inside hidden-guarded branches (widget test above covers it);
     // export/backup keep real amounts on purpose (user-initiated).
     const guarded = [
@@ -247,7 +244,6 @@ void main() {
       'lib/modules/budget/budget_view.dart',
       'lib/modules/categories/categories_view.dart',
       'lib/modules/settings/settings_view.dart',
-      'lib/modules/voice/voice_entry.dart',
     ];
     for (final path in guarded) {
       final src = File(path).readAsStringSync();
