@@ -18,7 +18,7 @@ class SettingsView extends StatelessWidget {
     final c=Get.find<AppController>();
     return Scaffold(appBar:AppBar(title:Text('settings'.tr)),
       body:Obx((){
-        final lang=c.lang.value; final dark=c.dark.value;
+        c.lang.value; final dark=c.dark.value;
         final cur=c.currency.value; final name=c.profileName.value;
         final lock=c.lockEnabled.value; final bio=c.biometricEnabled.value;
         return ListView(padding:const EdgeInsets.all(16),children:[

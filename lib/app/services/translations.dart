@@ -141,7 +141,7 @@ class AppTranslations extends Translations {
       'left': 'Left',
       'yearlyNote':
           'Yearly budget = this month budget x 12; spent is this year actual expense.',
-      'version': 'Version 1.0.0+19',
+      'version': 'Version 1.0.0+20',
       'about': 'About',
       'hideBalance': 'Hide balance',
       'showBalance': 'Show balance',
@@ -286,7 +286,7 @@ class AppTranslations extends Translations {
       'left': 'বাকি',
       'yearlyNote':
           'বাৎসরিক বাজেট = এই মাসের বাজেট x ১২; খরচ এই বছরের আসল খরচ।',
-      'version': 'সংস্করণ 1.0.0+19',
+      'version': 'সংস্করণ 1.0.0+20',
       'about': 'সম্পর্কে',
       'hideBalance': 'ব্যালান্স লুকান',
       'showBalance': 'ব্যালান্স দেখান',

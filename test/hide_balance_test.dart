@@ -146,8 +146,8 @@ void main() {
     expect(keys['bn_BD']!['showBalance'], 'ব্যালান্স দেখান');
     expect(keys['en_US']!['hideBalance'], 'Hide balance');
     expect(keys['en_US']!['showBalance'], 'Show balance');
-    expect(keys['bn_BD']!['version'], contains('1.0.0+19'));
-    expect(keys['en_US']!['version'], contains('1.0.0+19'));
+    expect(keys['bn_BD']!['version'], contains('1.0.0+20'));
+    expect(keys['en_US']!['version'], contains('1.0.0+20'));
   });
   test('signedMoneyOrMasked', () {
     expect(signedMoneyOrMasked(500000, 'BDT', false, income: true), '+৳5,000');

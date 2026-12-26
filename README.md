@@ -13,6 +13,10 @@ secure storage) + biometric unlock.
 
 No demo data. Data stays on the device unless you export a backup.
 
-Note: the app icon PNGs and other binary assets are not carried by the GitHub
-snapshot push; regenerate from `assets/icon.png` if a fresh clone shows the
-default icon.
+Note: binary assets are not carried by the GitHub snapshot push. A fresh
+clone is missing `assets/icon/expensex_logo.png`,
+`assets/icon/expensex_splash.jpg`, `android/app/src/main/res/drawable/splash_logo.png`
+and the `mipmap-*/ic_launcher*.png` icons, and the build fails with
+"No file or variants found for asset: assets/icon/expensex_logo.png".
+Restore those files from the logo image (or a previous build) before running.
+They exist in the local project folder and in the shipped APK.
