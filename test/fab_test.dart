@@ -1,10 +1,10 @@
-import 'package:expensex/app/controllers/app_controller.dart';
-import 'package:expensex/app/services/translations.dart';
+import 'package:expensex/presentation/controllers/app_controller.dart';
+import 'package:expensex/core/localization/translations.dart';
 import 'package:expensex/core/theme/app_theme.dart';
-import 'package:expensex/core/widgets/common_widgets.dart';
-import 'package:expensex/data/repositories/repositories.dart';
-import 'package:expensex/modules/categories/categories_view.dart';
-import 'package:expensex/modules/dashboard/dashboard_view.dart';
+import 'package:expensex/presentation/widgets/common_widgets.dart';
+import 'package:expensex/data/local/hive_store.dart';
+import 'package:expensex/presentation/views/categories/categories_view.dart';
+import 'package:expensex/presentation/views/dashboard/dashboard_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';

@@ -1,5 +1,5 @@
 import 'package:intl/intl.dart';
-import '../constants/app_constants.dart';
+import 'package:expensex/core/constants/app_constants.dart';
 /// Masked amount shown when hide-balance is on (same for every amount,
 /// so the mask never leaks how large the real amount is).
 const maskedAmount='••••';

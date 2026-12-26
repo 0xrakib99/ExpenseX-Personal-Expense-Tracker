@@ -1,9 +1,9 @@
-import 'package:expensex/app/controllers/app_controller.dart';
-import 'package:expensex/app/models/models.dart';
-import 'package:expensex/app/services/translations.dart';
+import 'package:expensex/presentation/controllers/app_controller.dart';
+import 'package:expensex/domain/entities/models.dart';
+import 'package:expensex/core/localization/translations.dart';
 import 'package:expensex/core/theme/app_theme.dart';
-import 'package:expensex/data/repositories/repositories.dart';
-import 'package:expensex/modules/analytics/analytics_view.dart';
+import 'package:expensex/data/local/hive_store.dart';
+import 'package:expensex/presentation/views/analytics/analytics_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';

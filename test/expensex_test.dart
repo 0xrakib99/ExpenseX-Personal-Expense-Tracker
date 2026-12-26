@@ -1,11 +1,11 @@
 import 'dart:convert';
-import 'package:expensex/app/controllers/app_controller.dart';
-import 'package:expensex/app/models/models.dart';
-import 'package:expensex/app/services/backup_service.dart';
-import 'package:expensex/app/services/export_service.dart';
-import 'package:expensex/app/services/finance_service.dart';
-import 'package:expensex/app/services/pin_service.dart';
-import 'package:expensex/data/repositories/repositories.dart';
+import 'package:expensex/presentation/controllers/app_controller.dart';
+import 'package:expensex/domain/entities/models.dart';
+import 'package:expensex/data/services/backup_service.dart';
+import 'package:expensex/data/services/export_service.dart';
+import 'package:expensex/domain/services/finance_service.dart';
+import 'package:expensex/data/services/pin_service.dart';
+import 'package:expensex/data/local/hive_store.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 Tx tx(String id,TxType type,int minor,String cat,DateTime date,

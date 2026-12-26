@@ -20,3 +20,23 @@ and the `mipmap-*/ic_launcher*.png` icons, and the build fails with
 "No file or variants found for asset: assets/icon/expensex_logo.png".
 Restore those files from the logo image (or a previous build) before running.
 They exist in the local project folder and in the shipped APK.
+
+## Architecture (v1.0.0+21)
+
+Clean architecture layers under `lib/`:
+
+- `lib/presentation/` — controllers (GetX), views (dashboard, activity,
+  analytics, budget, categories, settings, splash) and shared widgets.
+- `lib/domain/` — entities, finance service and the `Store` repository
+  contract. Pure Dart: no Flutter, GetX or Hive imports.
+- `lib/data/` — Hive local store (box names unchanged: `transactions`,
+  `categories`, `budgets`, `settings`, so existing data loads as-is) and
+  backup/export/notification/PIN services.
+- `lib/core/` — theme, constants, formatting utils, Bangla/English
+  translations.
+- `lib/app/` — composition root: binding and routes. `lib/main.dart` starts
+  the app; splash goes straight to Home (no onboarding, no voice add).
+
+Simple user choices live in Settings and persist: theme Light/Dark,
+language বাংলা/English, hide balance (masks every amount), currency.
+Manual income/expense add remains the way transactions are entered.

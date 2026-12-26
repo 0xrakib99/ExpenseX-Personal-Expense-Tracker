@@ -1,15 +1,15 @@
-import 'package:expensex/app/controllers/app_controller.dart';
-import 'package:expensex/app/models/models.dart';
-import 'package:expensex/app/services/translations.dart';
+import 'package:expensex/presentation/controllers/app_controller.dart';
+import 'package:expensex/domain/entities/models.dart';
+import 'package:expensex/core/localization/translations.dart';
 import 'package:expensex/core/theme/app_theme.dart';
 import 'package:expensex/core/utils/format_utils.dart';
-import 'package:expensex/data/repositories/repositories.dart';
+import 'package:expensex/data/local/hive_store.dart';
 import 'dart:io';
 
-import 'package:expensex/modules/analytics/analytics_view.dart';
-import 'package:expensex/modules/budget/budget_view.dart';
-import 'package:expensex/modules/transactions/transactions_view.dart';
-import 'package:expensex/modules/dashboard/dashboard_view.dart';
+import 'package:expensex/presentation/views/analytics/analytics_view.dart';
+import 'package:expensex/presentation/views/budget/budget_view.dart';
+import 'package:expensex/presentation/views/transactions/transactions_view.dart';
+import 'package:expensex/presentation/views/dashboard/dashboard_view.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:get/get.dart';
@@ -146,8 +146,8 @@ void main() {
     expect(keys['bn_BD']!['showBalance'], 'ব্যালান্স দেখান');
     expect(keys['en_US']!['hideBalance'], 'Hide balance');
     expect(keys['en_US']!['showBalance'], 'Show balance');
-    expect(keys['bn_BD']!['version'], contains('1.0.0+20'));
-    expect(keys['en_US']!['version'], contains('1.0.0+20'));
+    expect(keys['bn_BD']!['version'], contains('1.0.0+21'));
+    expect(keys['en_US']!['version'], contains('1.0.0+21'));
   });
   test('signedMoneyOrMasked', () {
     expect(signedMoneyOrMasked(500000, 'BDT', false, income: true), '+৳5,000');
@@ -238,12 +238,12 @@ void main() {
     // only inside hidden-guarded branches (widget test above covers it);
     // export/backup keep real amounts on purpose (user-initiated).
     const guarded = [
-      'lib/core/widgets/common_widgets.dart',
-      'lib/modules/dashboard/dashboard_view.dart',
-      'lib/modules/transactions/transactions_view.dart',
-      'lib/modules/budget/budget_view.dart',
-      'lib/modules/categories/categories_view.dart',
-      'lib/modules/settings/settings_view.dart',
+      'lib/presentation/widgets/common_widgets.dart',
+      'lib/presentation/views/dashboard/dashboard_view.dart',
+      'lib/presentation/views/transactions/transactions_view.dart',
+      'lib/presentation/views/budget/budget_view.dart',
+      'lib/presentation/views/categories/categories_view.dart',
+      'lib/presentation/views/settings/settings_view.dart',
     ];
     for (final path in guarded) {
       final src = File(path).readAsStringSync();
@@ -254,11 +254,11 @@ void main() {
       );
     }
     final analytics = File(
-      'lib/modules/analytics/analytics_view.dart',
+      'lib/presentation/views/analytics/analytics_view.dart',
     ).readAsStringSync();
     expect(analytics.contains('moneyOrMasked'), isTrue);
     final export = File(
-      'lib/app/services/export_service.dart',
+      'lib/data/services/export_service.dart',
     ).readAsStringSync();
     expect(
       export.contains('toStringAsFixed'),
